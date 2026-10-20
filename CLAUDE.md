@@ -12,6 +12,7 @@ Imported (loaded into context every session):
 Reference only (NOT imported — read on demand when you need the original rationale, requirements or trade-offs):
 - `docs/System Design Service Incident and Monitoring Dashboard.md`
 - `docs/specs/` — one spec per slice (e.g. `02_01_...md`); the source of requirements, acceptance criteria and out-of-scope lists
+- Design mock (Claude artifact; read on demand with the Artifact `read` action): https://claude.ai/artifact/Tm6CYF9P9rKbQkXiYyK8qJ#page-dcb81aee8d83 — screen layout and flows. Colours, spacing and components follow the `frontend` skill, which wins on conflict.
 
 ## Implementation ledger (`docs/implementation/`)
 - `current-status.md` — audit of implementation progress for Claude and the user (imported below):
