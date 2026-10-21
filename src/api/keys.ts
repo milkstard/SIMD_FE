@@ -14,6 +14,11 @@ export const incidentKeys = {
   // Outside lists(): the report form hints are not a list the realtime handlers should patch.
   similar: (applicationId: string, title: string) =>
     [...incidentKeys.all, 'similar', { applicationId, title }] as const,
+  // Mutations on one incident (transition, assignment) share this key so the screen can tell one is running.
+  mutation: (number: string) => [...incidentKeys.all, 'mutation', number] as const,
+  // Also outside lists(): the duplicate-target search of the Close dialog.
+  duplicateCandidates: (applicationId: string, text: string) =>
+    [...incidentKeys.all, 'duplicate-candidates', { applicationId, text }] as const,
 };
 
 export const applicationKeys = {

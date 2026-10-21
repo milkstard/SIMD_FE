@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ApiError } from '@/api/client';
 import { ScanStatusBadge } from '@/shared/ScanStatusBadge';
 import { formatBytes } from './attachmentRules';
-import { fieldMessages } from './problemMapping';
+import { fieldMessages } from '@/shared/problemMapping';
 import { useUploadAttachment } from './useUploadAttachment';
 
 interface AttachmentRowProps {

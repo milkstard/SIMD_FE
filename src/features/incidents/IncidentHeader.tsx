@@ -4,6 +4,8 @@ import { SeverityChip } from '@/shared/SeverityChip';
 import { StatusBadge } from '@/shared/StatusBadge';
 import { TimeAgo } from '@/shared/TimeAgo';
 import { UserAvatar } from '@/shared/UserAvatar';
+import { AssigneeSection } from './AssigneeSection';
+import { StatusActions } from './StatusActions';
 import type { IncidentDetail } from './useIncident';
 
 function Meta({ label, children }: { label: string; children: ReactNode }) {
@@ -29,9 +31,9 @@ function Person({ name }: { name?: string | null }) {
   );
 }
 
-/** INC number, title, badges and the read-only people / dates. Actions arrive in 07_02. */
+/** INC number, title, badges, the status actions, assignee and the read-only people / dates. */
 export function IncidentHeader({ incident }: { incident: IncidentDetail }) {
-  const { assignee, assignedTeam, reporter } = incident;
+  const { reporter } = incident;
 
   return (
     <Stack spacing={3} component="header">
@@ -48,6 +50,7 @@ export function IncidentHeader({ incident }: { incident: IncidentDetail }) {
       <Typography variant="titlePage" component="h1">
         {incident.title}
       </Typography>
+      <StatusActions incident={incident} />
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 4 }}>
         <Meta label="Application">
           {incident.application?.name ?? '—'}
@@ -56,10 +59,7 @@ export function IncidentHeader({ incident }: { incident: IncidentDetail }) {
         <Meta label="Reporter">
           {reporter?.displayName ? <Person name={reporter.displayName} /> : '—'}
         </Meta>
-        <Meta label="Assignee">
-          {assignee?.displayName ? <Person name={assignee.displayName} /> : 'Unassigned'}
-        </Meta>
-        <Meta label="Team">{assignedTeam?.name ?? 'No team'}</Meta>
+        <AssigneeSection incident={incident} />
         <Meta label="Created">
           <TimeAgo value={incident.createdAt} />
         </Meta>

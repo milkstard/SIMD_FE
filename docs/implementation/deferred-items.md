@@ -15,13 +15,14 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | ID | Item | Source | Blocker | Unblock steps |
 |---|---|---|---|---|
 | D-16 | Real-time handler bodies for `CommentAdded` and `NotificationReceived` (the other four are delivered in 04_02) | 04_02 | Backend swagger lacks `CommentAddedEvent`, `NotificationDto` and the `/me/notifications` endpoints, so there is no generated payload type or cache shape | Backend adds them to `contracts/swagger.json`, run `npm run gen:api`, then fill the two no-op bodies in `src/realtime/handlers.ts` (comments: append to `incidentKeys.comments`, dedupe by `comment.id`, bump `commentCount`; notifications: prepend to `notificationKeys` lists) per the 04_02 spec. Backend hub group methods (`JoinDashboard`, `WatchIncident`, ...) now exist; 04_03 joins can be checked end to end |
+| D-37 | Reassign picker for other users (assign to a team member) | 07_02 out of scope | No users / team-members endpoint in the API contract | Backend adds a team-members endpoint (e.g. `GET /teams/{id}/members`) to the contract and swagger, run `npm run gen:api`, then add a picker to `AssigneeSection` that sends `assigneeId` through `useAssignIncident` |
 
 ## Scheduled for a future phase
 
 | ID | Item | Source | Target |
 |---|---|---|---|
 | D-04 | Configurable sign-in help and privacy links (service desk link, Privacy / Accessibility footer, environment label) | 02_01 out of scope | Later spec (config-driven links) |
-| D-05 | UI behaviour for 403 / 409 / 429 / 500 (toasts, optimistic rollback, `Retry-After`) | 02_02 out of scope | The feature specs that use `apiRequest` (05_01 delivers it for the report form's create mutation only) |
+| D-05 | UI behaviour for 403 / 409 / 429 / 500 (toasts, optimistic rollback, `Retry-After`) | 02_02 out of scope | The feature specs that use `apiRequest` (05_01 delivers it for the report form's create mutation, 07_02 for transitions and assignment) |
 | D-06 | `useCan` role checks | 02_02 out of scope | Later feature specs (needs D-01) |
 | D-09 | Colour-scheme toggle (the theme follows the system setting for now) | 02_01 plan | Later spec (kept deferred in 03_01; Zustand UI state) |
 | D-12 | Role-based route guards (e.g. Admin-only screens) | 02_01 out of scope | FE-13 |
@@ -35,7 +36,6 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-22 | Attachments on comments | 05_02 out of scope | Comments spec |
 | D-23 | Auto-selecting or merging into a suggested duplicate | 05_03 out of scope | Later spec |
 | D-24 | Highlighting matched text in duplicate hints | 05_03 out of scope | Later spec |
-| D-25 | Closing incidents as duplicates | 05_03 out of scope | FE-07 (incident detail) |
 | D-26 | Syncing report drafts across devices or tabs | 05_04 out of scope | Later spec |
 | D-27 | Restoring uploaded attachments from a saved draft | 05_04 out of scope | Later spec |
 | D-28 | Multiple concurrent report drafts per user | 05_04 out of scope | Later spec |

@@ -5,14 +5,64 @@ import { currentUser, incidentDetail, listIncidents } from './fixtures';
 const api = (path: string) => `*${config.apiBaseUrl}${path}`;
 const CURSOR = /^offset:(\d+)$/;
 
-const problem = (status: number, title: string) =>
-  HttpResponse.json({ title, status }, { status, headers: { 'content-type': 'application/problem+json' } });
+export const problem = (status: number, title: string, extra: Record<string, unknown> = {}) =>
+  HttpResponse.json({ title, status, ...extra }, { status, headers: { 'content-type': 'application/problem+json' } });
 
 /**
  * `GET /incidents` over the fixture list: repeated status/severity, assigneeId (`me`, `unassigned`, id), applicationId, teamId, slaBreached and q filters,
  * cursor paging (`offset:N`) and the contract's 422s.
  */
+const NEXT_ROW_VERSION = 'AAAAAAAAB+A=';
+const NEXT_TRANSITIONS: Record<string, string[]> = {
+  New: ['Triaged', 'Closed'],
+  Triaged: ['InProgress', 'OnHold'],
+  InProgress: ['Resolved', 'OnHold'],
+  OnHold: ['InProgress'],
+  Resolved: ['Closed', 'Reopened'],
+  Reopened: ['InProgress'],
+  Closed: [],
+};
+
+/** `If-Match` check shared by the write handlers: 428 when missing, 409 when it is not the fixture's rowVersion. */
+function checkIfMatch(request: Request) {
+  const ifMatch = request.headers.get('If-Match');
+  if (!ifMatch) return problem(428, 'Precondition required');
+  if (ifMatch !== `"${incidentDetail.rowVersion}"`) return problem(409, 'Stale');
+  return null;
+}
+
 export const incidentHandlers: RequestHandler[] = [
+  http.post(api('/incidents/:id/transitions'), async ({ request, params }) => {
+    if (params.id !== incidentDetail.id) return problem(404, 'Incident not found');
+    const stale = checkIfMatch(request);
+    if (stale) return stale;
+    const body = (await request.json()) as { to?: string };
+    if (!body.to) return problem(422, 'to is required');
+    return HttpResponse.json(
+      {
+        ...incidentDetail,
+        status: body.to,
+        rowVersion: NEXT_ROW_VERSION,
+        allowedTransitions: NEXT_TRANSITIONS[body.to] ?? [],
+      },
+      { headers: { ETag: `"${NEXT_ROW_VERSION}"` } },
+    );
+  }),
+  http.post(api('/incidents/:id/assignment'), async ({ request, params }) => {
+    if (params.id !== incidentDetail.id) return problem(404, 'Incident not found');
+    const stale = checkIfMatch(request);
+    if (stale) return stale;
+    const body = (await request.json()) as { assigneeId?: string | null; teamId?: string | null };
+    const assignee =
+      body.assigneeId === currentUser.id
+        ? { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email }
+        : null;
+    const assignedTeam = body.teamId ? incidentDetail.assignedTeam : null;
+    return HttpResponse.json(
+      { ...incidentDetail, assignee, assignedTeam, rowVersion: NEXT_ROW_VERSION },
+      { headers: { ETag: `"${NEXT_ROW_VERSION}"` } },
+    );
+  }),
   // `GET /incidents/similar` is registered before this list, so it wins over the `:number` pattern.
   http.get(api('/incidents/:number'), ({ params }) =>
     params.number === incidentDetail.number

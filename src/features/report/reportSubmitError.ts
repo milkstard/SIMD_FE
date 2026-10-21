@@ -1,7 +1,7 @@
 import type { UseFormSetError } from 'react-hook-form';
 import { ApiError } from '@/api/client';
 import type { Toast } from '@/shared/toast/toastStore';
-import { applyProblemErrors, getExistingIncidentNumber, problemErrorKeys } from './problemMapping';
+import { applyProblemErrors, getExistingIncidentNumber, problemErrorKeys } from '@/shared/problemMapping';
 import { reportIncidentFields, type ReportIncidentInput } from './reportIncident.schema';
 
 export const FALLBACK_ERROR = 'The incident could not be reported. Try again.';
