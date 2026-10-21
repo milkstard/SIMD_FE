@@ -2,6 +2,7 @@ import { Box } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useConnectionState } from '@/realtime';
 import { ConnectionBanner } from '@/shared/ConnectionBanner';
+import { AnnouncerRegion } from '@/shared/announcer/AnnouncerRegion';
 import { ToastHost } from '@/shared/toast/ToastHost';
 import { NavRail } from './NavRail';
 import { TopBar } from './TopBar';
@@ -23,6 +24,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </Box>
       </Box>
       <ToastHost />
+      <AnnouncerRegion />
     </Box>
   );
 }

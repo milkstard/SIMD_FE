@@ -26,7 +26,7 @@ describe('routes', { timeout: 20_000 }, () => {
   it.each([
     ['/', 'Monitor'],
     ['/incidents', 'Incidents'],
-    ['/incidents/INC-1042', 'Incident INC-1042'],
+    ['/incidents/INC-1042', 'Checkout fails with 500 after payment'],
     ['/report', 'Report incident'],
     ['/admin/teams', 'Admin'],
   ])('%s renders the %s screen', async (path, heading) => {

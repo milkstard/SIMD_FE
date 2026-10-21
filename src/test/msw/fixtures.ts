@@ -52,6 +52,32 @@ export const currentUser: components['schemas']['CurrentUserDto'] = {
   teamIds: ['7ea40000-0000-4000-8000-000000000001'],
 };
 
+/** Full detail for INC-1042, served by `GET /incidents/INC-1042`. Spread it to vary a field in a test. */
+export const incidentDetail: components['schemas']['IncidentDetailDto'] = {
+  ...createdIncident,
+  application: { id: checkoutApp.id, name: checkoutApp.name, code: checkoutApp.code },
+  environment: 'Production',
+  severity: 'High',
+  priority: 'P2',
+  status: 'Triaged',
+  source: 'Manual',
+  reporter: { id: 'f00d0000-0000-4000-8000-000000000001', displayName: 'Rita Reporter', email: 'rita@example.com' },
+  assignee: { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email },
+  assignedTeam: { id: 'ea400000-0000-4000-8000-000000000001', name: 'Payments' },
+  createdAt: '2026-10-18T09:40:00Z',
+  updatedAt: '2026-10-18T10:15:00Z',
+  ackDueAt: '2026-10-18T10:40:00Z',
+  resolveDueAt: '2026-10-18T13:40:00Z',
+  isSlaBreached: false,
+  commentCount: 0,
+  description: '<p>Since 09:40 users see an <strong>error page</strong> after paying.</p>',
+  stepsToReproduce: '1. Add item\n2. Pay with card\n3. Error page',
+  attachments: [],
+  allowedTransitions: ['InProgress', 'OnHold'],
+  canEdit: true,
+  canAssign: true,
+};
+
 const listSeverities = ['Critical', 'High', 'Medium', 'Low'] as const;
 const listStatuses = [
   'New',

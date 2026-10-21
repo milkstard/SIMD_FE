@@ -1,6 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { config } from '@/app/config';
-import { currentUser, listIncidents } from './fixtures';
+import { currentUser, incidentDetail, listIncidents } from './fixtures';
 
 const api = (path: string) => `*${config.apiBaseUrl}${path}`;
 const CURSOR = /^offset:(\d+)$/;
@@ -13,6 +13,12 @@ const problem = (status: number, title: string) =>
  * cursor paging (`offset:N`) and the contract's 422s.
  */
 export const incidentHandlers: RequestHandler[] = [
+  // `GET /incidents/similar` is registered before this list, so it wins over the `:number` pattern.
+  http.get(api('/incidents/:number'), ({ params }) =>
+    params.number === incidentDetail.number
+      ? HttpResponse.json(incidentDetail, { headers: { ETag: `"${incidentDetail.rowVersion}"` } })
+      : problem(404, 'Incident not found'),
+  ),
   http.get(api('/incidents'), ({ request }) => {
     const params = new URL(request.url).searchParams;
 
