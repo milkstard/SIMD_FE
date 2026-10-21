@@ -9,8 +9,7 @@ import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
 import { Box, type Theme } from '@mui/material';
 import type { ElementType } from 'react';
 import { STATUS_LABELS, type IncidentStatus } from '@/types/workflow';
-
-const palette = (t: Theme) => t.vars?.palette ?? t.palette;
+import { palette } from './palette';
 
 interface StatusStyle {
   Icon: ElementType;

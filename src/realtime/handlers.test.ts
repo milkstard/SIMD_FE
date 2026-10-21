@@ -54,7 +54,10 @@ function setup() {
 describe('IncidentUpdated', () => {
   it('merges the summary into the detail entry, keeping detail-only fields, without fetching', () => {
     const { queryClient, emit } = setup();
-    queryClient.setQueryData(incidentKeys.detail('INC-1'), { ...summary(), description: '<p>kept</p>' });
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), {
+      ...summary(),
+      description: '<p>kept</p>',
+    });
     const fetchSpy = vi.spyOn(queryClient, 'fetchQuery');
     emit('IncidentUpdated', summary({ status: 'Triaged', updatedAt: '2026-10-12T11:00:00Z' }));
     expect(queryClient.getQueryData(incidentKeys.detail('INC-1'))).toMatchObject({
@@ -114,19 +117,31 @@ describe('IncidentCreated and DashboardChanged', () => {
     queryClient.setQueryData(dashboardKeys.summary('30d'), { range: '30d', openTotal: 1 });
     emit('DashboardChanged', { range: '7d', openTotal: 99 });
     expect(queryClient.getQueryState(dashboardKeys.summary('30d'))?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryData(dashboardKeys.summary('30d'))).toEqual({ range: '30d', openTotal: 1 });
+    expect(queryClient.getQueryData(dashboardKeys.summary('30d'))).toEqual({
+      range: '30d',
+      openTotal: 1,
+    });
     expect(queryClient.getQueryData(dashboardKeys.summary('7d'))).toBeUndefined();
   });
 });
 
 describe('AppStatusChanged', () => {
-  const item = (status: AppStatus['status'], id = 'app-1'): AppStatus => ({ application: { id }, status });
+  const item = (status: AppStatus['status'], id = 'app-1'): AppStatus => ({
+    application: { id },
+    status,
+  });
 
   it('replaces the matching item in the app-status cache', () => {
     const { queryClient, emit } = setup();
-    queryClient.setQueryData(dashboardKeys.appStatus(), [item('Operational'), item('Operational', 'app-2')]);
+    queryClient.setQueryData(dashboardKeys.appStatus(), [
+      item('Operational'),
+      item('Operational', 'app-2'),
+    ]);
     emit('AppStatusChanged', item('Outage'));
-    expect(queryClient.getQueryData(dashboardKeys.appStatus())).toEqual([item('Outage'), item('Operational', 'app-2')]);
+    expect(queryClient.getQueryData(dashboardKeys.appStatus())).toEqual([
+      item('Outage'),
+      item('Operational', 'app-2'),
+    ]);
   });
 
   it('does nothing without a cached list', () => {
@@ -136,12 +151,124 @@ describe('AppStatusChanged', () => {
   });
 });
 
+describe('CommentAdded', () => {
+  type CommentPage = components['schemas']['CommentDtoPaged'];
+  const comment = (id: string, isInternal = false) => ({
+    id,
+    incidentId: 'id-1',
+    body: id,
+    isInternal,
+  });
+  const cachePages = (queryClient: QueryClient, pages: CommentPage[]) =>
+    queryClient.setQueryData<InfiniteData<CommentPage>>(incidentKeys.comments('id-1'), {
+      pages,
+      pageParams: pages.map(() => null),
+    });
+  const ids = (queryClient: QueryClient) =>
+    queryClient
+      .getQueryData<InfiniteData<CommentPage>>(incidentKeys.comments('id-1'))
+      ?.pages.flatMap((page) => page.items?.map((item) => item.id));
+
+  it('appends the comment to the last page of a cached list', () => {
+    const { queryClient, emit } = setup();
+    cachePages(queryClient, [{ items: [comment('a')], nextCursor: null }]);
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('b') });
+    expect(ids(queryClient)).toEqual(['a', 'b']);
+  });
+
+  it('dedupes by comment id when the event repeats or follows our own 201', () => {
+    const { queryClient, emit } = setup();
+    cachePages(queryClient, [{ items: [comment('a')], nextCursor: null }]);
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a') });
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('b') });
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('b') });
+    expect(ids(queryClient)).toEqual(['a', 'b']);
+  });
+
+  it('leaves an uncached list alone but still counts a public comment', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 2 }));
+    queryClient.setQueryData<Paged>(incidentKeys.list({ a: 1 }), {
+      items: [summary({ commentCount: 2 })],
+    });
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a') });
+    expect(queryClient.getQueryData(incidentKeys.comments('id-1'))).toBeUndefined();
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(3);
+    expect(
+      queryClient.getQueryData<Paged>(incidentKeys.list({ a: 1 }))?.items?.[0].commentCount,
+    ).toBe(3);
+  });
+
+  it('bumps the count once per comment, not again for a duplicate', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 0 }));
+    cachePages(queryClient, [{ items: [], nextCursor: null }]);
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a') });
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a') });
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(1);
+  });
+
+  it('does not count an internal comment', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 4 }));
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a', true) });
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(4);
+  });
+
+  it('leaves the pages alone while more are still to load, but counts the comment', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 30 }));
+    cachePages(queryClient, [{ items: [comment('a')], nextCursor: 'next' }]);
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('z') });
+    expect(ids(queryClient)).toEqual(['a']);
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(31);
+  });
+
+  it.each([
+    [
+      'a comment filed under another incident',
+      { incidentId: 'id-1', comment: { ...comment('x'), incidentId: 'id-2' } },
+    ],
+    ['a non-string incident id', { incidentId: 7, comment: comment('x') }],
+    ['a comment without an id', { incidentId: 'id-1', comment: { body: 'x', isInternal: false } }],
+    ['a comment that is not an object', { incidentId: 'id-1', comment: 'x' }],
+  ])('ignores %s', (_name, payload) => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 1 }));
+    cachePages(queryClient, [{ items: [], nextCursor: null }]);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    emit('CommentAdded', payload);
+    expect(ids(queryClient)).toEqual([]);
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(1);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('does not count a comment without isInternal', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.detail('INC-1'), summary({ commentCount: 1 }));
+    emit('CommentAdded', { incidentId: 'id-1', comment: { id: 'a', body: 'a' } });
+    expect(queryClient.getQueryData<Summary>(incidentKeys.detail('INC-1'))?.commentCount).toBe(1);
+  });
+
+  it('invalidates the history and ignores a payload without an incident or comment', () => {
+    const { queryClient, emit } = setup();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    emit('CommentAdded', { incidentId: 'id-1' });
+    emit('CommentAdded', undefined);
+    expect(invalidate).not.toHaveBeenCalled();
+    emit('CommentAdded', { incidentId: 'id-1', comment: comment('a') });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: incidentKeys.history('id-1') });
+  });
+});
+
 describe('query key factories', () => {
   it('nest detail and list keys under their prefixes so setQueriesData can match them', () => {
     expect(incidentKeys.detail('INC-1')).toEqual([...incidentKeys.details(), 'INC-1']);
     expect(incidentKeys.list({ status: 'New' }).slice(0, 2)).toEqual([...incidentKeys.lists()]);
     expect(dashboardKeys.summary('7d').slice(0, 2)).toEqual([...dashboardKeys.summaries()]);
     expect(dashboardKeys.appStatus()[0]).toBe('dashboard');
-    expect(notificationKeys.list({ unreadOnly: true }).slice(0, 2)).toEqual([...notificationKeys.lists()]);
+    expect(notificationKeys.list({ unreadOnly: true }).slice(0, 2)).toEqual([
+      ...notificationKeys.lists(),
+    ]);
   });
 });

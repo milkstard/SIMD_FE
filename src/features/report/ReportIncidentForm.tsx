@@ -21,7 +21,7 @@ import {
 } from './reportIncident.schema';
 import type { Application } from '@/shared/hooks/useApplications';
 import { handleSubmitError } from './reportSubmitError';
-import { useIdempotencyKey } from './useIdempotencyKey';
+import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey';
 import { useReportDraft } from './useReportDraft';
 import { useReportIncident } from './useReportIncident';
 
@@ -89,7 +89,8 @@ function ReportFormBody({ applications, focusOnMount, onDiscarded }: ReportFormB
   // The "wait" message is only true while uploads run, so drop it as soon as they finish.
   const handleUploadingChange = useCallback((pending: boolean) => {
     setUploading(pending);
-    if (!pending) setFormErrors((errors) => errors.filter((message) => message !== WAIT_FOR_UPLOADS));
+    if (!pending)
+      setFormErrors((errors) => errors.filter((message) => message !== WAIT_FOR_UPLOADS));
   }, []);
 
   // Editing after a failed attempt starts a new attempt, so it gets a new idempotency key.
@@ -116,7 +117,10 @@ function ReportFormBody({ applications, focusOnMount, onDiscarded }: ReportFormB
         navigate(incidentPath(incident.number));
       } else {
         // Created, but the response has no usable number: send the user to the list instead.
-        showToast({ message: 'Incident reported. Find it in the incident list.', severity: 'info' });
+        showToast({
+          message: 'Incident reported. Find it in the incident list.',
+          severity: 'info',
+        });
         navigate('/incidents');
       }
     } catch (error) {

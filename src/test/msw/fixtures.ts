@@ -61,7 +61,11 @@ export const incidentDetail: components['schemas']['IncidentDetailDto'] = {
   priority: 'P2',
   status: 'Triaged',
   source: 'Manual',
-  reporter: { id: 'f00d0000-0000-4000-8000-000000000001', displayName: 'Rita Reporter', email: 'rita@example.com' },
+  reporter: {
+    id: 'f00d0000-0000-4000-8000-000000000001',
+    displayName: 'Rita Reporter',
+    email: 'rita@example.com',
+  },
   assignee: { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email },
   assignedTeam: { id: 'ea400000-0000-4000-8000-000000000001', name: 'Payments' },
   createdAt: '2026-10-18T09:40:00Z',
@@ -119,3 +123,52 @@ export const listIncidents = Array.from({ length: LIST_TOTAL }, (_, index) =>
 /** `count` deterministic rows (INC-3001 ...) for tests that need more than the default list. */
 export const manyIncidents = (count: number) =>
   Array.from({ length: count }, (_, index) => incidentSummary(index));
+
+const rita = incidentDetail.reporter;
+
+/** Comments of INC-1042, oldest first: one public (HTML body), one internal. */
+export const publicComment: components['schemas']['CommentDto'] = {
+  id: 'c0aa0000-0000-4000-8000-000000000001',
+  incidentId: incidentDetail.id,
+  author: rita,
+  body: '<p>Still failing for <strong>card</strong> payments.</p>',
+  isInternal: false,
+  attachments: [],
+  createdAt: '2026-10-18T09:50:00Z',
+  editedAt: null,
+};
+
+export const internalComment: components['schemas']['CommentDto'] = {
+  id: 'c0aa0000-0000-4000-8000-000000000002',
+  incidentId: incidentDetail.id,
+  author: { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email },
+  body: '<p>Gateway timeout suspected, do not share.</p>',
+  isInternal: true,
+  attachments: [],
+  createdAt: '2026-10-18T10:00:00Z',
+  editedAt: null,
+};
+
+export const incidentComments = [publicComment, internalComment];
+
+/** Newest first; the second entry is made by the system (no actor). */
+export const historyEntries: components['schemas']['HistoryEntryDto'][] = [
+  {
+    id: 'f1570000-0000-4000-8000-000000000002',
+    actor: { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email },
+    field: 'Status',
+    oldValue: 'New',
+    newValue: 'Triaged',
+    note: null,
+    at: '2026-10-18T10:15:00Z',
+  },
+  {
+    id: 'f1570000-0000-4000-8000-000000000001',
+    actor: undefined,
+    field: 'SLA breached',
+    oldValue: null,
+    newValue: 'No',
+    note: 'Checked by the SLA job',
+    at: '2026-10-18T09:41:00Z',
+  },
+];

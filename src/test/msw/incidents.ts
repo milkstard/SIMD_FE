@@ -1,12 +1,21 @@
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { config } from '@/app/config';
-import { currentUser, incidentDetail, listIncidents } from './fixtures';
+import {
+  currentUser,
+  historyEntries,
+  incidentComments,
+  incidentDetail,
+  listIncidents,
+} from './fixtures';
 
 const api = (path: string) => `*${config.apiBaseUrl}${path}`;
 const CURSOR = /^offset:(\d+)$/;
 
 export const problem = (status: number, title: string, extra: Record<string, unknown> = {}) =>
-  HttpResponse.json({ title, status, ...extra }, { status, headers: { 'content-type': 'application/problem+json' } });
+  HttpResponse.json(
+    { title, status, ...extra },
+    { status, headers: { 'content-type': 'application/problem+json' } },
+  );
 
 /**
  * `GET /incidents` over the fixture list: repeated status/severity, assigneeId (`me`, `unassigned`, id), applicationId, teamId, slaBreached and q filters,
@@ -31,7 +40,56 @@ function checkIfMatch(request: Request) {
   return null;
 }
 
+/** Offset-cursor paging shared by the comments and history handlers; 422 on a bad `limit` or `cursor` (contract §5). */
+function pageOf<T>(request: Request, all: T[]) {
+  const params = new URL(request.url).searchParams;
+  const limit = Number(params.get('limit') ?? 25);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return problem(422, 'Invalid limit');
+  const cursor = params.get('cursor');
+  const offset = cursor === null ? 0 : Number(CURSOR.exec(cursor)?.[1]);
+  if (Number.isNaN(offset)) return problem(422, 'Invalid cursor');
+  const next = offset + limit;
+  return HttpResponse.json({
+    items: all.slice(offset, next),
+    nextCursor: next < all.length ? `offset:${next}` : null,
+    totalCount: null,
+  });
+}
+
 export const incidentHandlers: RequestHandler[] = [
+  http.get(api('/incidents/:id/comments'), ({ request, params }) =>
+    params.id === incidentDetail.id
+      ? pageOf(request, incidentComments)
+      : problem(404, 'Incident not found'),
+  ),
+  http.get(api('/incidents/:id/history'), ({ request, params }) =>
+    params.id === incidentDetail.id
+      ? pageOf(request, historyEntries)
+      : problem(404, 'Incident not found'),
+  ),
+  http.post(api('/incidents/:id/comments'), async ({ request, params }) => {
+    if (params.id !== incidentDetail.id) return problem(404, 'Incident not found');
+    const body = (await request.json()) as { body?: string; isInternal?: boolean };
+    if (!body.body?.trim())
+      return problem(422, 'Validation failed', { errors: { body: ['Body is required.'] } });
+    return HttpResponse.json(
+      {
+        id: crypto.randomUUID(),
+        incidentId: incidentDetail.id,
+        author: {
+          id: currentUser.id,
+          displayName: currentUser.displayName,
+          email: currentUser.email,
+        },
+        body: `<p>${body.body}</p>`,
+        isInternal: body.isInternal === true,
+        attachments: [],
+        createdAt: '2026-10-18T11:00:00Z',
+        editedAt: null,
+      },
+      { status: 201 },
+    );
+  }),
   http.post(api('/incidents/:id/transitions'), async ({ request, params }) => {
     if (params.id !== incidentDetail.id) return problem(404, 'Incident not found');
     const stale = checkIfMatch(request);

@@ -4,6 +4,7 @@ import HourglassEmptyOutlined from '@mui/icons-material/HourglassEmptyOutlined';
 import { Box, type Theme } from '@mui/material';
 import type { ElementType } from 'react';
 import type { components } from '@/api/generated/schema';
+import { palette } from './palette';
 
 export type ScanStatus = components['schemas']['ScanStatus'];
 
@@ -13,11 +14,13 @@ interface ScanStyle {
   tint: (t: Theme) => string;
 }
 
-const palette = (t: Theme) => t.vars?.palette ?? t.palette;
-
 // Icon + word + tint: never colour alone.
 const STYLES: Record<ScanStatus, ScanStyle> = {
-  Pending: { Icon: HourglassEmptyOutlined, ink: (t) => palette(t).sevLow, tint: (t) => palette(t).sevLowTint },
+  Pending: {
+    Icon: HourglassEmptyOutlined,
+    ink: (t) => palette(t).sevLow,
+    tint: (t) => palette(t).sevLowTint,
+  },
   Clean: {
     Icon: CheckCircleOutlined,
     ink: (t) => palette(t).success.main,

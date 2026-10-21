@@ -1,20 +1,14 @@
 import { Box, Tab, Tabs } from '@mui/material';
 import { useState } from 'react';
 import { EmptyState } from '@/shared/EmptyState';
+import { CommentsTab } from './CommentsTab';
+import { HistoryTab } from './HistoryTab';
 import type { IncidentDetail } from './useIncident';
 
 const TABS = [
-  {
-    id: 'comments',
-    label: 'Comments',
-    description: 'Comments arrive with the next slice (FE-07.03).',
-  },
-  {
-    id: 'history',
-    label: 'History',
-    description: 'The change history arrives with the next slice (FE-07.03).',
-  },
-  { id: 'attachments', label: 'Attachments', description: 'Attachments arrive with FE-07.04.' },
+  { id: 'comments', label: 'Comments' },
+  { id: 'history', label: 'History' },
+  { id: 'attachments', label: 'Attachments' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -50,7 +44,11 @@ export function IncidentTabs({ incident }: { incident: IncidentDetail }) {
           aria-labelledby={`${prefix}-tab-${tab.id}`}
           sx={{ pt: 3 }}
         >
-          {active === tab.id && <EmptyState title={tab.label} description={tab.description} />}
+          {active === tab.id && tab.id === 'comments' && <CommentsTab incidentId={incident.id} />}
+          {active === tab.id && tab.id === 'history' && <HistoryTab incidentId={incident.id} />}
+          {active === tab.id && tab.id === 'attachments' && (
+            <EmptyState title={tab.label} description="Attachments arrive with FE-07.04." />
+          )}
         </Box>
       ))}
     </Box>

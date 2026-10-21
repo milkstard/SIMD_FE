@@ -14,7 +14,7 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 
 | ID | Item | Source | Blocker | Unblock steps |
 |---|---|---|---|---|
-| D-16 | Real-time handler bodies for `CommentAdded` and `NotificationReceived` (the other four are delivered in 04_02) | 04_02 | Backend swagger lacks `CommentAddedEvent`, `NotificationDto` and the `/me/notifications` endpoints, so there is no generated payload type or cache shape | Backend adds them to `contracts/swagger.json`, run `npm run gen:api`, then fill the two no-op bodies in `src/realtime/handlers.ts` (comments: append to `incidentKeys.comments`, dedupe by `comment.id`, bump `commentCount`; notifications: prepend to `notificationKeys` lists) per the 04_02 spec. Backend hub group methods (`JoinDashboard`, `WatchIncident`, ...) now exist; 04_03 joins can be checked end to end |
+| D-16 | Real-time handler body for `NotificationReceived` (`CommentAdded` delivered in 07_03) | 04_02 | Backend swagger lacks `NotificationDto` and the `/me/notifications` endpoints, so there is no generated payload type or cache shape | Backend adds them to `contracts/swagger.json`, run `npm run gen:api`, then fill the no-op body in `src/realtime/handlers.ts` (prepend to `notificationKeys` lists) per the 04_02 spec |
 | D-37 | Reassign picker for other users (assign to a team member) | 07_02 out of scope | No users / team-members endpoint in the API contract | Backend adds a team-members endpoint (e.g. `GET /teams/{id}/members`) to the contract and swagger, run `npm run gen:api`, then add a picker to `AssigneeSection` that sends `assigneeId` through `useAssignIncident` |
 
 ## Scheduled for a future phase
@@ -47,3 +47,5 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-34 | Bulk actions and row selection on the incident list | 06_03 out of scope | Later spec |
 | D-35 | Column resizing/ordering and persisting it | 06_03 out of scope | Later spec |
 | D-36 | CSV export of the incident list | 06_03 out of scope | FE-14 |
+| D-38 | Editing and deleting comments | 07_03 out of scope | Later spec |
+| D-39 | @mention autocomplete in the comment box | 07_03 out of scope | Later spec (needs a team-members endpoint, see D-37) |

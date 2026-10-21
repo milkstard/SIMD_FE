@@ -5,14 +5,13 @@ import ReportOutlined from '@mui/icons-material/ReportOutlined';
 import { Box, type Theme } from '@mui/material';
 import type { ElementType } from 'react';
 import type { Severity } from '@/types/severity';
+import { palette } from './palette';
 
 interface SeverityStyle {
   Icon: ElementType;
   ink: (t: Theme) => string;
   tint: (t: Theme) => string;
 }
-
-const palette = (t: Theme) => t.vars?.palette ?? t.palette;
 
 // Filled tint + glyph (octagon, triangle, diamond, chevron) + word: never colour alone.
 const STYLES: Record<Severity, SeverityStyle> = {
