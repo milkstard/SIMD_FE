@@ -32,7 +32,8 @@ import {
   transitionFields,
   type TransitionInput,
 } from './transition.schema';
-import { TRANSITION_VERBS } from './transitionLabels';
+import { TRANSITION_TITLES, TRANSITION_VERBS } from './transitionLabels';
+import { useIncidentBusy } from './useIncidentBusy';
 import type { IncidentDetail } from './useIncident';
 import { useTransitionIncident } from './useTransitionIncident';
 
@@ -45,17 +46,20 @@ interface TransitionDialogProps {
 /** Confirm dialog for one transition; the inputs depend on the target status and follow the API contract. */
 export function TransitionDialog({ incident, to, onClose }: TransitionDialogProps) {
   const mutation = useTransitionIncident(incident);
+  const busy = useIncidentBusy(incident.number);
+  // The optimistic update changes `incident.status` while the dialog is still open; the dialog keeps the status it opened on.
+  const [from] = useState(incident.status);
   // Synchronous guard: `mutation.isPending` is stale until the next render, so a fast double-click could send twice.
   const inFlight = useRef(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
-  const schema = useMemo(() => createTransitionSchema(to, incident.status), [to, incident.status]);
+  const schema = useMemo(() => createTransitionSchema(to, from), [to, from]);
   const { control, register, handleSubmit, setError, setValue, clearErrors, formState } =
     useForm<TransitionInput>({ resolver: zodResolver(schema), defaultValues: TRANSITION_DEFAULTS });
 
   const closeReason = useWatch({ control, name: 'closeReason' });
   const isDuplicate = to === 'Closed' && closeReason === 'Duplicate';
   const noteRequired = noteRequiredFor(to);
-  const title = to === 'Closed' ? 'Close this incident?' : `${TRANSITION_VERBS[to]} this incident?`;
+  const title = TRANSITION_TITLES[to];
   const confirmLabel = isDuplicate ? 'Close as duplicate' : TRANSITION_VERBS[to];
 
   async function submit(values: TransitionInput) {
@@ -89,7 +93,7 @@ export function TransitionDialog({ incident, to, onClose }: TransitionDialogProp
               </Alert>
             ))}
             <Typography variant="body2">
-              {incident.number} moves from {STATUS_LABELS[incident.status ?? 'New']} to {STATUS_LABELS[to]}.
+              {incident.number} moves from {STATUS_LABELS[from ?? 'New']} to {STATUS_LABELS[to]}.
             </Typography>
 
             {to === 'Closed' && (
@@ -109,7 +113,7 @@ export function TransitionDialog({ incident, to, onClose }: TransitionDialogProp
                         }
                       }}
                     >
-                      {closeReasonsFor(incident.status).map((reason) => (
+                      {closeReasonsFor(from).map((reason) => (
                         <FormControlLabel
                           key={reason}
                           value={reason}
@@ -153,7 +157,7 @@ export function TransitionDialog({ incident, to, onClose }: TransitionDialogProp
           <Button onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={mutation.isPending}>
+          <Button type="submit" variant="contained" disabled={mutation.isPending || busy}>
             {confirmLabel}
           </Button>
         </DialogActions>

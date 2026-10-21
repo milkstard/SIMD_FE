@@ -1,10 +1,9 @@
 import { Button, Stack, Typography } from '@mui/material';
-import { useIsMutating } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { incidentKeys } from '@/api/keys';
 import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { UserAvatar } from '@/shared/UserAvatar';
 import { useAssignIncident } from './useAssignIncident';
+import { useIncidentBusy } from './useIncidentBusy';
 import type { IncidentDetail } from './useIncident';
 
 /** Current assignee and team; "Assign to me" / "Unassign" only when the server says `canAssign`. */
@@ -13,7 +12,7 @@ export function AssigneeSection({ incident }: { incident: IncidentDetail }) {
   const { data: me } = useCurrentUser();
   const mutation = useAssignIncident(incident);
   // A transition in flight changes the rowVersion this request would send, so wait for it.
-  const busy = useIsMutating({ mutationKey: incidentKeys.mutation(incident.number ?? '') }) > 0;
+  const busy = useIncidentBusy(incident.number);
   // Synchronous guard against a double-click sending two requests.
   const inFlight = useRef(false);
 

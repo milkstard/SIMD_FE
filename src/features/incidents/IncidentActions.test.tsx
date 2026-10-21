@@ -228,6 +228,154 @@ describe('StatusActions', { timeout: 20_000 }, () => {
     expect(screen.queryByRole('option', { name: /INC-1042/ })).not.toBeInTheDocument();
   });
 
+  it('titles each dialog as a question about the transition', async () => {
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Put on hold' }));
+    expect(screen.getByRole('dialog', { name: 'Put this incident on hold?' })).toBeInTheDocument();
+  });
+
+  it('keeps the status the dialog opened on while the transition is pending', async () => {
+    serve({ status: 'New', allowedTransitions: ['Triaged', 'Closed'] });
+    const hold = gate();
+    server.use(
+      http.post(TRANSITIONS, async () => {
+        await hold.opened;
+        return HttpResponse.json({ ...incidentDetail, status: 'Closed', allowedTransitions: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Invalid' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    // The cache already says Closed; the dialog still describes the move from New.
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled());
+    expect(within(dialog).getByText(/moves from New to Closed/)).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
+    hold.release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('sends nothing and toasts when the incident has no rowVersion', async () => {
+    serve({ rowVersion: undefined });
+    let calls = 0;
+    server.use(
+      http.post(TRANSITIONS, () => {
+        calls += 1;
+        return HttpResponse.json(incidentDetail);
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Start work' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start work' }));
+
+    expect(await screen.findByText(/could not be saved/i)).toBeInTheDocument();
+    expect(calls).toBe(0);
+  });
+
+  it('reopens only with a note', async () => {
+    serve({ status: 'Resolved', allowedTransitions: ['Closed', 'Reopened'] });
+    let body: unknown;
+    server.use(
+      http.post(TRANSITIONS, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...incidentDetail, status: 'Reopened', allowedTransitions: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Reopen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+    expect(await within(dialog).findByText('Add a note.')).toBeInTheDocument();
+    expect(body).toBeUndefined();
+
+    await user.click(within(dialog).getByRole('textbox', { name: /note/i }));
+    await user.paste('Still failing after the fix');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(body).toEqual({ to: 'Reopened', note: 'Still failing after the fix' });
+  });
+
+  it('maps a 422 onto the close reason and shows unmapped messages in an alert', async () => {
+    serve({ status: 'Resolved', allowedTransitions: ['Closed'] });
+    server.use(
+      http.post(TRANSITIONS, () =>
+        problem(422, 'Validation failed', {
+          errors: { closeReason: ['This reason is not allowed.'], other: ['Something else is wrong.'] },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Fixed' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    expect(await within(dialog).findByText('This reason is not allowed.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Something else is wrong.');
+    expect(detailStatus(queryClient)).toBe('Resolved');
+  });
+
+  it('maps a 422 onto the duplicate target', async () => {
+    serve({ status: 'Resolved', allowedTransitions: ['Closed'] });
+    const other = {
+      id: '5e1a0000-0000-4000-8000-000000000012',
+      number: 'INC-2012',
+      title: 'Checkout twin',
+      status: 'New',
+      application: incidentDetail.application,
+    };
+    server.use(
+      http.get('*/incidents/INC-2012', () => HttpResponse.json(other)),
+      http.post(TRANSITIONS, () =>
+        problem(422, 'Validation failed', { errors: { duplicateOfId: ['That incident cannot be a duplicate.'] } }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Duplicate' }));
+    await user.click(within(dialog).getByRole('combobox', { name: /duplicate of/i }));
+    await user.paste('INC-2012');
+    await user.click(await screen.findByRole('option', { name: /INC-2012/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close as duplicate' }));
+
+    expect(await within(dialog).findByText('That incident cannot be a duplicate.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('keeps the status buttons disabled while an assignment is in flight', async () => {
+    const hold = gate();
+    server.use(
+      http.post(ASSIGNMENT, async () => {
+        await hold.opened;
+        return HttpResponse.json({ ...incidentDetail, assignee: undefined });
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Unassign' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start work' })).toBeDisabled());
+    hold.release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start work' })).toBeEnabled());
+  });
+
   it('shows the trace id on 500', async () => {
     server.use(http.post(TRANSITIONS, () => problem(500, 'Boom', { traceId: 'trace-123' })));
     const user = userEvent.setup();
@@ -442,6 +590,82 @@ describe('AssigneeSection', { timeout: 20_000 }, () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unassign', hidden: true })).toBeDisabled());
     hold.release();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unassign' })).toBeEnabled());
+  });
+
+  it('shows Unassigned at once, sends If-Match, and rolls back with the team kept on 409', async () => {
+    const hold = gate();
+    let ifMatch: string | null = null;
+    server.use(
+      http.post(ASSIGNMENT, async ({ request }) => {
+        ifMatch = request.headers.get('If-Match');
+        await hold.opened;
+        return problem(409, 'Stale');
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Unassign' }));
+
+    expect(await screen.findByText('Unassigned')).toBeInTheDocument();
+    expect(ifMatch).toBe(`"${incidentDetail.rowVersion}"`);
+    hold.release();
+    await waitFor(() => expect(screen.queryByText('Unassigned')).not.toBeInTheDocument());
+    expect(
+      queryClient.getQueryData<IncidentDetail>(incidentKeys.detail('INC-1042'))?.assignedTeam?.id,
+    ).toBe(incidentDetail.assignedTeam?.id);
+  });
+
+  it('sends one assignment request when Assign to me is double-clicked', async () => {
+    serve({ assignee: undefined });
+    const hold = gate();
+    let calls = 0;
+    server.use(
+      http.post(ASSIGNMENT, async () => {
+        calls += 1;
+        await hold.opened;
+        return HttpResponse.json(incidentDetail);
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    const button = await screen.findByRole('button', { name: 'Assign to me' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.dblClick(button);
+    hold.release();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Unassign' })).toBeEnabled());
+    expect(calls).toBe(1);
+  });
+
+  it('toasts on a 403 and refetches the incident', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/incidents/INC-1042', () => {
+        reads += 1;
+        return HttpResponse.json(incidentDetail);
+      }),
+      http.post(ASSIGNMENT, () => problem(403, 'Forbidden')),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Unassign' }));
+
+    expect(await screen.findByText(/cannot make this change/i)).toBeInTheDocument();
+    await waitFor(() => expect(reads).toBe(2));
+  });
+
+  it('toasts fixed copy on a 422 and rolls back', async () => {
+    server.use(http.post(ASSIGNMENT, () => problem(422, 'Server wording', { errors: { assigneeId: ['Unknown.'] } })));
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole('button', { name: 'Unassign' }));
+
+    expect(await screen.findByText(/change was rejected/i)).toBeInTheDocument();
+    expect(screen.queryByText('Unassigned')).not.toBeInTheDocument();
   });
 
   it('is hidden without canAssign', async () => {

@@ -83,7 +83,12 @@ export function settleIncident(queryClient: QueryClient, server: IncidentDetail)
   );
 }
 
-/** `If-Match` value: the ETag is the quoted `rowVersion`. Read from the cache so it is never staler than the screen. */
+/**
+ * `If-Match` value: the ETag is the quoted `rowVersion`. Read from the cache so it is never staler than the screen.
+ * Without a `rowVersion` there is nothing to compare against, so the write fails here instead of sending `""`.
+ */
 export function ifMatchFor(queryClient: QueryClient, incident: IncidentDetail): string {
-  return `"${cachedDetail(queryClient, incident).rowVersion ?? ''}"`;
+  const { rowVersion } = cachedDetail(queryClient, incident);
+  if (!rowVersion) throw new Error('The incident has no rowVersion to send as If-Match.');
+  return `"${rowVersion}"`;
 }

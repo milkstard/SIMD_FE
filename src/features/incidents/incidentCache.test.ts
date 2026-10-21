@@ -57,6 +57,10 @@ describe('incidentCache', () => {
     expect(singleStatuses(queryClient)).toEqual(['Resolved', 'New']);
   });
 
+  it('refuses to build If-Match without a rowVersion', () => {
+    expect(() => ifMatchFor(new QueryClient(), { ...incidentDetail, rowVersion: undefined })).toThrow(/rowVersion/);
+  });
+
   it('builds If-Match from the cached rowVersion, falling back to the prop', () => {
     const queryClient = setup();
     queryClient.setQueryData(incidentKeys.detail('INC-1042'), { ...incidentDetail, rowVersion: 'CACHED=' });
