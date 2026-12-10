@@ -2,11 +2,13 @@ import { http, HttpResponse, type RequestHandler } from 'msw';
 import { config } from '@/app/config';
 import { incidentHandlers } from './incidents';
 import {
+  appStatusItems,
   catalogApp,
   checkoutApp,
   cleanAttachment,
   createdIncident,
   currentUser,
+  dashboardSummary,
   infectedAttachment,
   pendingAttachment,
 } from './fixtures';
@@ -21,6 +23,17 @@ export const handlers: RequestHandler[] = [
     HttpResponse.json({ items: [checkoutApp, catalogApp], nextCursor: null, totalCount: null }),
   ),
   http.get(api('/incidents/similar'), () => HttpResponse.json([])),
+  // The real API answers 422 on `range` for anything but 24h / 7d / 30d (contract §5).
+  http.get(api('/dashboard/summary'), ({ request }) => {
+    const range = new URL(request.url).searchParams.get('range') ?? '7d';
+    if (!['24h', '7d', '30d'].includes(range))
+      return HttpResponse.json(
+        { title: 'Validation failed', status: 422, errors: { range: ['Unknown range.'] } },
+        { status: 422 },
+      );
+    return HttpResponse.json({ ...dashboardSummary, range });
+  }),
+  http.get(api('/dashboard/app-status'), () => HttpResponse.json(appStatusItems)),
   ...incidentHandlers,
   http.post(api('/incidents'), () => HttpResponse.json(createdIncident, { status: 201 })),
   // The real API redirects to a short-lived SAS URL, and only for a Clean file (contract §5).

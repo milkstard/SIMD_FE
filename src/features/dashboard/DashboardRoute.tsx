@@ -1,13 +1,17 @@
 import { Stack, Typography } from '@mui/material';
-import { EmptyState } from '@/shared/EmptyState';
+import { useDashboardSubscription } from '@/realtime';
+import { KpiStrip } from './KpiStrip';
 
 export default function DashboardRoute() {
+  useDashboardSubscription();
+
   return (
-    <Stack spacing={4} sx={{ p: 6 }}>
+    <Stack spacing={6} sx={{ p: 6 }}>
       <Typography variant="titlePage" component="h1">
         Monitor
       </Typography>
-      <EmptyState title="Coming soon" description="The monitoring dashboard arrives in FE-08." />
+      {/* Fixed order, impact first: KPIs, app status board, severity chart and breach list, trend. */}
+      <KpiStrip />
     </Stack>
   );
 }

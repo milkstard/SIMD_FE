@@ -5,7 +5,7 @@ import { useIsResponder } from '@/shared/hooks/useIsResponder';
 import { CommentBox } from './CommentBox';
 import { CommentItem } from './CommentItem';
 import { PagedFooter } from './PagedFooter';
-import { QueryErrorAlert } from './QueryErrorAlert';
+import { QueryErrorAlert } from '@/shared/QueryErrorAlert';
 import { useComments } from './useComments';
 
 function CommentsSkeleton() {

@@ -159,6 +159,13 @@ export const theme = createTheme({
     },
     titlePage: { fontFamily: fontDisplay, fontSize: 24, lineHeight: '32px', fontWeight: 600 },
     heading: { fontFamily: fontSans, fontSize: 18, lineHeight: '26px', fontWeight: 600 },
+    overline: {
+      fontFamily: fontSans,
+      fontSize: 11,
+      lineHeight: '16px',
+      fontWeight: 600,
+      letterSpacing: '0.06em',
+    },
     caption: { fontFamily: fontSans, fontSize: 12, lineHeight: '16px', fontWeight: 400 },
     monoId: { fontFamily: fontMono, fontSize: 13, lineHeight: '20px', fontWeight: 500 },
   },

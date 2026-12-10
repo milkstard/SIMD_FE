@@ -6,9 +6,11 @@ import { createConnection } from './createConnection';
 const builder = vi.hoisted(() => ({
   withUrl: vi.fn(),
   withAutomaticReconnect: vi.fn(),
+  configureLogging: vi.fn(),
   build: vi.fn(() => ({ fake: true })),
 }));
 vi.mock('@microsoft/signalr', () => ({
+  LogLevel: { Information: 2, Warning: 3 },
   HubConnectionBuilder: class {
     withUrl(...args: unknown[]) {
       builder.withUrl(...args);
@@ -18,6 +20,10 @@ vi.mock('@microsoft/signalr', () => ({
       builder.withAutomaticReconnect();
       return this;
     }
+    configureLogging(level: unknown) {
+      builder.configureLogging(level);
+      return this;
+    }
     build() {
       return builder.build();
     }
@@ -25,6 +31,11 @@ vi.mock('@microsoft/signalr', () => ({
 }));
 
 describe('createConnection', () => {
+  it('logs warnings and above only, so the token-bearing URL is never printed', () => {
+    createConnection();
+    expect(builder.configureLogging).toHaveBeenCalledWith(3); // LogLevel.Warning
+  });
+
   it('targets the hub with automatic reconnect and the MSAL token factory', async () => {
     vi.spyOn(client, 'getToken').mockResolvedValue('token-1');
 

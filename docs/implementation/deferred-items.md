@@ -50,3 +50,5 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-39 | @mention autocomplete in the comment box | 07_03 out of scope | Later spec (needs a team-members endpoint, see D-37) |
 | D-41 | Adding attachments to an existing incident after the report | 07_04 out of scope | Needs a contract change, then a later spec |
 | D-42 | Image preview or inline viewing of attachments | 07_04 out of scope | Later spec |
+| D-43 | KPI deltas on the dashboard tiles (the API has no comparison data) | 08_01 out of scope | Needs a contract change, then a later spec |
+| D-44 | MTTA / MTTR trend chart | 08_01 out of scope | FE-12 |

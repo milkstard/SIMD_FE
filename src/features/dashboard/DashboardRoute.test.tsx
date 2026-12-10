@@ -1,0 +1,115 @@
+import { HubConnectionState } from '@microsoft/signalr';
+import { ThemeProvider } from '@mui/material';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { theme } from '@/app/theme';
+import { SignalRProvider } from '@/realtime';
+import { createConnection } from '@/realtime/createConnection';
+import { createFakeConnection } from '@/test/fakeConnection';
+import { dashboardSummary } from '@/test/msw/fixtures';
+import { server } from '@/test/msw/server';
+import { mockAuth } from '@/test/renderWithProviders';
+import DashboardRoute from './DashboardRoute';
+
+vi.mock('@/realtime/createConnection', () => ({ createConnection: vi.fn() }));
+
+let openTotal = dashboardSummary.openTotal;
+let summaryRequests = 0;
+
+function renderRoute() {
+  const harness = createFakeConnection();
+  harness.fake.start.mockImplementation(() => {
+    harness.fake.state = HubConnectionState.Connected;
+    return Promise.resolve();
+  });
+  vi.mocked(createConnection).mockReturnValue(harness.connection);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <ThemeProvider theme={theme}>
+      <QueryClientProvider client={queryClient}>
+        <SignalRProvider>
+          <DashboardRoute />
+        </SignalRProvider>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+  return { ...harness, ...view };
+}
+
+const openTile = () => screen.getByRole('group', { name: 'Open' });
+/** Lets pending requests and timers settle under fake timers. */
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+describe('DashboardRoute', () => {
+  beforeEach(() => {
+    mockAuth();
+    openTotal = 42;
+    summaryRequests = 0;
+    server.use(
+      http.get('*/dashboard/summary', () => {
+        summaryRequests += 1;
+        return HttpResponse.json({ ...dashboardSummary, openTotal });
+      }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.mocked(createConnection).mockReset();
+  });
+
+  it('has the Monitor title and joins the dashboard group while mounted', async () => {
+    const { fake, unmount } = renderRoute();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Monitor' })).toBeInTheDocument();
+    await within(openTile()).findByText('42');
+    expect(fake.invoke).toHaveBeenCalledWith('JoinDashboard');
+
+    unmount();
+    expect(fake.invoke).toHaveBeenCalledWith('LeaveDashboard');
+  });
+
+  it('updates the tiles when DashboardChanged arrives', async () => {
+    const { emit } = renderRoute();
+    await within(openTile()).findByText('42');
+
+    openTotal = 43;
+    act(() => emit('DashboardChanged', {}));
+
+    expect(await within(openTile()).findByText('43')).toBeInTheDocument();
+  });
+
+  it('does not poll while live', async () => {
+    vi.useFakeTimers();
+    renderRoute();
+    await advance(100);
+    const before = summaryRequests;
+    expect(before).toBeGreaterThan(0);
+
+    await advance(90_000);
+
+    expect(summaryRequests).toBe(before);
+  });
+
+  it('keeps the values on screen and refetches every 30 s while offline', async () => {
+    vi.useFakeTimers();
+    const { fake, fire } = renderRoute();
+    await advance(100);
+    const before = summaryRequests;
+    expect(before).toBeGreaterThan(0);
+
+    // The connection drops for good and retries keep failing.
+    fake.start.mockImplementation(() => Promise.reject(new Error('down')));
+    fake.state = HubConnectionState.Disconnected;
+    act(() => fire('close'));
+    expect(within(openTile()).getByText('42')).toBeInTheDocument();
+
+    openTotal = 40;
+    await advance(30_000);
+
+    expect(summaryRequests).toBe(before + 1);
+    await advance(100); // let the response reach the screen
+    expect(within(openTile()).getByText('40')).toBeInTheDocument();
+  });
+});

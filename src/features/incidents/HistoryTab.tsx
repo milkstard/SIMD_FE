@@ -3,7 +3,7 @@ import { EmptyState } from '@/shared/EmptyState';
 import { TimeAgo } from '@/shared/TimeAgo';
 import type { components } from '@/api/generated/schema';
 import { PagedFooter } from './PagedFooter';
-import { QueryErrorAlert } from './QueryErrorAlert';
+import { QueryErrorAlert } from '@/shared/QueryErrorAlert';
 import { useHistory } from './useHistory';
 
 type HistoryEntry = components['schemas']['HistoryEntryDto'];

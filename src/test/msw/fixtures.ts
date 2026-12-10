@@ -195,3 +195,51 @@ export const historyEntries: components['schemas']['HistoryEntryDto'][] = [
     at: '2026-10-18T09:41:00Z',
   },
 ];
+
+export const dashboardSummary: components['schemas']['DashboardSummaryDto'] = {
+  range: '7d',
+  generatedAt: '2026-10-19T09:40:00Z',
+  openTotal: 42,
+  unassigned: 7,
+  slaBreached: 3,
+  openBySeverity: { Critical: 2, High: 8, Medium: 20, Low: 12 },
+  openByApplication: [
+    {
+      application: { id: checkoutApp.id, name: 'Checkout', code: 'CHECKOUT' },
+      open: 30,
+      critical: 2,
+    },
+    { application: { id: catalogApp.id, name: 'Catalog', code: 'CATALOG' }, open: 12, critical: 0 },
+  ],
+  mttaMinutes: 12.5,
+  mttrMinutes: 102.4,
+  trend: Array.from({ length: 7 }, (_, day) => ({
+    date: `2026-10-${13 + day}`,
+    reported: day + 1,
+    resolved: day,
+  })),
+};
+
+export const appStatusItems: components['schemas']['AppStatusItemDto'][] = [
+  {
+    application: { id: checkoutApp.id, name: 'Checkout', code: 'CHECKOUT' },
+    status: 'Outage',
+    openIncidents: 30,
+    worstOpenSeverity: 'Critical',
+    since: '2026-10-19T08:00:00Z',
+  },
+  {
+    application: { id: catalogApp.id, name: 'Catalog', code: 'CATALOG' },
+    status: 'Degraded',
+    openIncidents: 12,
+    worstOpenSeverity: 'High',
+    since: '2026-10-18T22:15:00Z',
+  },
+  {
+    application: { id: 'b3f1c1f0-0000-4000-8000-000000000003', name: 'Search', code: 'SEARCH' },
+    status: 'Operational',
+    openIncidents: 0,
+    worstOpenSeverity: undefined,
+    since: null,
+  },
+];
