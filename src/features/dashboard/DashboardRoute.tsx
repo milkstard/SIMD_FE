@@ -1,5 +1,6 @@
 import { Stack, Typography } from '@mui/material';
 import { useDashboardSubscription } from '@/realtime';
+import { AppStatusBoard } from './AppStatusBoard';
 import { KpiStrip } from './KpiStrip';
 
 export default function DashboardRoute() {
@@ -12,6 +13,7 @@ export default function DashboardRoute() {
       </Typography>
       {/* Fixed order, impact first: KPIs, app status board, severity chart and breach list, trend. */}
       <KpiStrip />
+      <AppStatusBoard />
     </Stack>
   );
 }

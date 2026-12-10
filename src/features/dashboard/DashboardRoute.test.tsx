@@ -7,7 +7,7 @@ import { theme } from '@/app/theme';
 import { SignalRProvider } from '@/realtime';
 import { createConnection } from '@/realtime/createConnection';
 import { createFakeConnection } from '@/test/fakeConnection';
-import { dashboardSummary } from '@/test/msw/fixtures';
+import { appStatusItems, dashboardSummary } from '@/test/msw/fixtures';
 import { server } from '@/test/msw/server';
 import { mockAuth } from '@/test/renderWithProviders';
 import DashboardRoute from './DashboardRoute';
@@ -78,6 +78,48 @@ describe('DashboardRoute', () => {
     act(() => emit('DashboardChanged', {}));
 
     expect(await within(openTile()).findByText('43')).toBeInTheDocument();
+  });
+
+  it('updates one app status tile on AppStatusChanged without refetching', async () => {
+    const requests: string[] = [];
+    const record = ({ request }: { request: Request }) =>
+      requests.push(new URL(request.url).pathname);
+    server.events.on('request:start', record);
+    const { emit } = renderRoute();
+    const checkout = await screen.findByRole('group', { name: 'Checkout' });
+    const catalog = screen.getByRole('group', { name: 'Catalog' });
+    await within(openTile()).findByText('42');
+    const catalogText = catalog.textContent;
+    requests.length = 0;
+
+    act(() =>
+      emit('AppStatusChanged', {
+        ...appStatusItems[0],
+        status: 'Operational',
+        openIncidents: 0,
+      }),
+    );
+
+    expect(await within(checkout).findByText('Operational')).toBeInTheDocument();
+    expect(within(checkout).getByText('No open incidents')).toBeInTheDocument();
+    expect(catalog.textContent).toBe(catalogText);
+    expect(requests).toEqual([]);
+    server.events.removeListener('request:start', record);
+  });
+
+  it('refreshes tile counts on DashboardChanged when no status changed', async () => {
+    const { emit } = renderRoute();
+    const catalog = await screen.findByRole('group', { name: 'Catalog' });
+    expect(within(catalog).getByText('12 open')).toBeInTheDocument();
+
+    server.use(
+      http.get('*/dashboard/app-status', () =>
+        HttpResponse.json([{ ...appStatusItems[1], openIncidents: 13 }]),
+      ),
+    );
+    act(() => emit('DashboardChanged', {}));
+
+    expect(await screen.findByText('13 open')).toBeInTheDocument();
   });
 
   it('does not poll while live', async () => {

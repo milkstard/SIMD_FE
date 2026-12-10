@@ -125,6 +125,15 @@ describe('IncidentCreated and DashboardChanged', () => {
   });
 });
 
+describe('DashboardChanged and app status', () => {
+  it('marks the app status list stale so tile counts refresh', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(dashboardKeys.appStatus(), []);
+    emit('DashboardChanged', {});
+    expect(queryClient.getQueryState(dashboardKeys.appStatus())?.isInvalidated).toBe(true);
+  });
+});
+
 describe('AppStatusChanged', () => {
   const item = (status: AppStatus['status'], id = 'app-1'): AppStatus => ({
     application: { id },
@@ -142,6 +151,14 @@ describe('AppStatusChanged', () => {
       item('Outage'),
       item('Operational', 'app-2'),
     ]);
+  });
+
+  it('ignores a payload without an application id', () => {
+    const { queryClient, emit } = setup();
+    const cached = [{ status: 'Operational' }, item('Operational', 'app-2')];
+    queryClient.setQueryData(dashboardKeys.appStatus(), cached);
+    emit('AppStatusChanged', { status: 'Outage' });
+    expect(queryClient.getQueryData(dashboardKeys.appStatus())).toEqual(cached);
   });
 
   it('does nothing without a cached list', () => {

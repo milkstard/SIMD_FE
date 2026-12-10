@@ -86,6 +86,8 @@ function createHandlers(queryClient: QueryClient): Record<HubEvent, Handler> {
     },
     AppStatusChanged: (payload) => {
       const item = payload as AppStatusItem;
+      // Without an id it would match every cached item that also lacks one.
+      if (!item?.application?.id) return;
       queryClient.setQueryData<AppStatusItem[]>(dashboardKeys.appStatus(), (cached) =>
         cached?.map((existing) =>
           existing.application?.id === item.application?.id ? item : existing,
@@ -93,8 +95,10 @@ function createHandlers(queryClient: QueryClient): Record<HubEvent, Handler> {
       );
     },
     // The payload is the owning team's 7d summary, but the viewer's summary spans all their teams (contract §7).
+    // AppStatusChanged is sent only when a status changes, so open counts on the status tiles refresh from here.
     DashboardChanged: () => {
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.summaries() });
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.appStatus() });
     },
     NotificationReceived: pending,
   };

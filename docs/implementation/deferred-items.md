@@ -52,3 +52,5 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-42 | Image preview or inline viewing of attachments | 07_04 out of scope | Later spec |
 | D-43 | KPI deltas on the dashboard tiles (the API has no comparison data) | 08_01 out of scope | Needs a contract change, then a later spec |
 | D-44 | MTTA / MTTR trend chart | 08_01 out of scope | FE-12 |
+| D-45 | `since` duration on status tiles and click-through to the filtered incident list | 08_02 out of scope | FE-11 |
+| D-46 | 30-day uptime bars on status tiles (the API has no history) | 08_02 out of scope | Needs a backend change, then a later spec |
