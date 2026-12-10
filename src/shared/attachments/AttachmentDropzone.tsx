@@ -26,6 +26,8 @@ interface AttachmentDropzoneProps {
   error?: string;
   /** Shown for each file over the count limit. */
   limitMessage: string;
+  /** Blocks adding and removing files, e.g. while they are being submitted. */
+  disabled?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function AttachmentDropzone({
   onPendingChange,
   error,
   limitMessage,
+  disabled = false,
 }: AttachmentDropzoneProps) {
   const headingId = useId();
   // Held in a ref so rows get stable callbacks: an inline `onIdsChange` must not re-run their effects.
@@ -79,6 +82,7 @@ export function AttachmentDropzone({
   }, []);
 
   function addFiles(files: File[]) {
+    if (disabled) return;
     const { accepted, rejected: refused } = partitionFiles(
       files,
       ATTACHMENTS_MAX - entries.length,
@@ -110,7 +114,7 @@ export function AttachmentDropzone({
         spacing={2}
         onDragOver={(event) => {
           event.preventDefault();
-          setDragging(true);
+          setDragging(!disabled);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
@@ -128,13 +132,14 @@ export function AttachmentDropzone({
           Drag files here, or choose them. Images (PNG, JPG, GIF, WebP) and text, log or JSON files, up to 25 MB
           each, {ATTACHMENTS_MAX} files at most.
         </Typography>
-        <Button variant="outlined" onClick={() => inputRef.current?.click()}>
+        <Button variant="outlined" disabled={disabled} onClick={() => inputRef.current?.click()}>
           Choose files
         </Button>
         <input
           ref={inputRef}
           type="file"
           multiple
+          disabled={disabled}
           accept={ACCEPT}
           aria-label="Attachment files"
           aria-hidden
@@ -162,6 +167,7 @@ export function AttachmentDropzone({
               key={key}
               entryKey={key}
               file={file}
+              disabled={disabled}
               onRemove={removeEntry}
               onUsable={addId}
               onUnusable={removeId}

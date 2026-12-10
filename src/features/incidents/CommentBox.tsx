@@ -19,6 +19,9 @@ import {
 import { commentToast } from './commentToast';
 import { useAddComment } from './useAddComment';
 
+const NOW_PUBLIC =
+  'Internal was switched off, so posting now would make this comment and any attached files public.';
+
 /** Comment form for the Comments tab. The internal switch exists only for responder roles (UI only; the API enforces it). */
 export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
   const isResponder = useIsResponder();
@@ -29,6 +32,8 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
   const inFlight = useRef(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  // Apart from `formErrors`, so another form error cannot replace it.
+  const [publicWarning, setPublicWarning] = useState(false);
   // The dropzone owns its file list, so a posted comment clears it by remounting it.
   const [dropzoneKey, setDropzoneKey] = useState(0);
   // The "wait" message is only true while uploads run, so drop it as soon as they finish.
@@ -52,6 +57,7 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
     }
     inFlight.current = true;
     setFormErrors([]);
+    setPublicWarning(false);
     // A non-responder never sends `true`, whatever the form holds.
     const isInternal = isResponder && values.isInternal;
     try {
@@ -77,7 +83,10 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
           severity: 'error',
           traceId: error instanceof ApiError ? error.problem?.traceId : null,
         });
-        if (resetInternal) setValue('isInternal', false);
+        if (resetInternal) {
+          setValue('isInternal', false);
+          setPublicWarning(true);
+        }
       }
     } finally {
       inFlight.current = false;
@@ -91,6 +100,7 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
       aria-label="Add a comment"
     >
       <Stack spacing={2}>
+        {publicWarning && <Alert severity="error">{NOW_PUBLIC}</Alert>}
         {formErrors.map((message) => (
           <Alert key={message} severity="error">
             {message}
@@ -105,6 +115,8 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
           }}
           label="Add a comment"
           multiline
+          // Read-only, not disabled, so focus stays. Anything typed now would be cleared by the reset.
+          slotProps={{ input: { readOnly: mutation.isPending } }}
           minRows={3}
           error={!!formState.errors.body}
           helperText={
@@ -118,6 +130,8 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
           render={({ field, fieldState }) => (
             <AttachmentDropzone
               key={dropzoneKey}
+              // A file added now would be missing from the request and then cleared.
+              disabled={mutation.isPending}
               onIdsChange={(ids) => {
                 idempotencyKey.reset();
                 field.onChange(ids);
@@ -138,8 +152,10 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
                   control={
                     <Switch
                       checked={field.value}
+                      disabled={mutation.isPending}
                       onChange={(event) => {
                         idempotencyKey.reset();
+                        if (event.target.checked) setPublicWarning(false);
                         field.onChange(event.target.checked);
                       }}
                     />

@@ -10,6 +10,7 @@ import { useUploadAttachment } from './useUploadAttachment';
 interface AttachmentRowProps {
   entryKey: string;
   file: File;
+  disabled: boolean;
   onRemove: (entryKey: string) => void;
   /** Called with the server id while the file is usable (uploaded and not infected). */
   onUsable: (id: string) => void;
@@ -28,7 +29,7 @@ function uploadErrorMessage(error: unknown): { message: string; retry: boolean }
   return { message: 'Upload failed.', retry: true };
 }
 
-export function AttachmentRow({ entryKey, file, onRemove, onUsable, onUnusable, onPendingChange }: AttachmentRowProps) {
+export function AttachmentRow({ entryKey, file, disabled, onRemove, onUsable, onUnusable, onPendingChange }: AttachmentRowProps) {
   const upload = useUploadAttachment();
   const { mutate } = upload;
   // StrictMode runs effects twice; the ref keeps it to one request per file.
@@ -73,7 +74,7 @@ export function AttachmentRow({ entryKey, file, onRemove, onUsable, onUnusable, 
           </Typography>
         </Box>
         {attachment?.scanStatus && <ScanStatusBadge status={attachment.scanStatus} />}
-        <IconButton size="small" aria-label={`Remove ${file.name}`} onClick={() => onRemove(entryKey)}>
+        <IconButton size="small" aria-label={`Remove ${file.name}`} disabled={disabled} onClick={() => onRemove(entryKey)}>
           <CloseOutlined fontSize="small" />
         </IconButton>
       </Stack>
@@ -91,7 +92,7 @@ export function AttachmentRow({ entryKey, file, onRemove, onUsable, onUnusable, 
             {failure.message}
           </Typography>
           {failure.retry && (
-            <Button size="small" onClick={() => mutate(file)}>
+            <Button size="small" disabled={disabled} onClick={() => mutate(file)}>
               Retry
             </Button>
           )}

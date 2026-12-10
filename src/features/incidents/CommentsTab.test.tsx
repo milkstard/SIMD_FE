@@ -1,7 +1,8 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import type { components } from '@/api/generated/schema';
 import { incidentKeys, meKeys } from '@/api/keys';
 import { registerHandlers } from '@/realtime/handlers';
@@ -487,6 +488,11 @@ describe('adding a comment', () => {
       await screen.findByText('You cannot post internal comments.', undefined, TIMEOUT),
     ).toBeInTheDocument();
     expect(toggle).not.toBeChecked();
+    const warning = /would make this comment and any attached files public/;
+    expect(screen.getByText(warning)).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
   });
 
   it('shows a generic toast for a 413', async () => {
@@ -710,6 +716,89 @@ describe('comment attachments', () => {
     expect(
       await screen.findByRole('link', { name: 'Download server.log' }, TIMEOUT),
     ).toHaveAttribute('href', `/api/v1/attachments/${cleanAttachment.id}/download`);
+  });
+
+  it('locks the text and files while the comment is posting', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post('*/incidents/:id/comments', async () => {
+        await gate;
+        return HttpResponse.json(newComment(), { status: 201 });
+      }),
+    );
+    const uploads = countUploads();
+    renderTab();
+    await write('Slow post');
+    await anyFile().upload(fileInput(), png());
+    await screen.findByText('Pending', undefined, TIMEOUT);
+
+    await send();
+
+    const choose = screen.getByRole('button', { name: 'Choose files' });
+    await waitFor(() => expect(choose).toBeDisabled(), TIMEOUT);
+    expect(screen.getByRole('button', { name: 'Remove shot.png' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Add a comment' })).toHaveAttribute('readonly');
+    fireEvent.drop(choose, { dataTransfer: { files: [png('late.png')] } });
+    expect(screen.queryByText('late.png')).not.toBeInTheDocument();
+    expect(uploads.count).toBe(1);
+
+    release();
+    // The dropzone is remounted after a post, so query the button again.
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: 'Choose files' })).toBeEnabled(),
+      TIMEOUT,
+    );
+  });
+
+  it('locks Retry on a failed upload while the comment is posting', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post('*/attachments', () => new HttpResponse(null, { status: 500 })),
+      http.post('*/incidents/:id/comments', async () => {
+        await gate;
+        return HttpResponse.json(newComment(), { status: 201 });
+      }),
+    );
+    renderTab();
+    await write('Slow post');
+    await anyFile().upload(fileInput(), png());
+    const retry = await screen.findByRole('button', { name: 'Retry' }, TIMEOUT);
+
+    await send();
+
+    await waitFor(() => expect(retry).toBeDisabled(), TIMEOUT);
+    release();
+  });
+
+  it('does not carry the draft or its files over to another incident', async () => {
+    const otherId = 'c0aa0000-0000-4000-8000-0000000000ff';
+    function Switcher() {
+      const [id, setId] = useState(INCIDENT_ID);
+      return (
+        <>
+          <button type="button" onClick={() => setId(otherId)}>
+            Other incident
+          </button>
+          <CommentsTab incidentId={id} />
+        </>
+      );
+    }
+    const posts = recordPosts();
+    renderAtIncidentDetail(<Switcher />);
+    await write('Meant for the first one');
+    await anyFile().upload(fileInput(), png());
+    await screen.findByText('Pending', undefined, TIMEOUT);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Other incident' }));
+
+    expect(screen.getByRole('textbox', { name: 'Add a comment' })).toHaveValue('');
+    expect(screen.queryByRole('list', { name: 'Selected files' })).not.toBeInTheDocument();
+    await write('For the second one');
+    await send();
+    await waitFor(() => expect(posts).toHaveLength(1), TIMEOUT);
+    expect(posts[0].body).not.toHaveProperty('attachmentIds');
   });
 
   describe('on an internal comment', () => {

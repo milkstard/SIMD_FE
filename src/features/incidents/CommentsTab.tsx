@@ -63,7 +63,8 @@ export function CommentsTab({ incidentId }: { incidentId: string | undefined }) 
     <Stack spacing={3}>
       {content}
       <Divider />
-      <CommentBox incidentId={incidentId} />
+      {/* Keyed so a draft and its files never follow the user to another incident. */}
+      <CommentBox key={incidentId} incidentId={incidentId} />
     </Stack>
   );
 }

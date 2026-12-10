@@ -32,7 +32,8 @@ function extensionOf(name: string): string {
  */
 export function checkFile(file: File): FileCheck {
   const extension = extensionOf(file.name);
-  const expected = ALLOWED_TYPES[extension];
+  // Own keys only: `x.constructor` must not match an inherited property.
+  const expected = Object.hasOwn(ALLOWED_TYPES, extension) ? ALLOWED_TYPES[extension] : undefined;
 
   if (!expected) {
     return {

@@ -37,6 +37,13 @@ describe('checkFile', () => {
     expect(checkFile(makeFile('noextension', 'text/plain'))).toMatchObject({ ok: false });
   });
 
+  it.each(['constructor', '__proto__'])(
+    'rejects an untyped .%s file, which matches an inherited property name',
+    (extension) => {
+      expect(checkFile(makeFile(`a.${extension}`, ''))).toMatchObject({ ok: false });
+    },
+  );
+
   it('rejects a type that disagrees with the extension', () => {
     expect(checkFile(makeFile('a.png', 'text/plain'))).toEqual({
       ok: false,
