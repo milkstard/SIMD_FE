@@ -132,6 +132,15 @@ describe('DashboardChanged and app status', () => {
     emit('DashboardChanged', {});
     expect(queryClient.getQueryState(dashboardKeys.appStatus())?.isInvalidated).toBe(true);
   });
+
+  it('marks the SLA breach list stale but leaves the other incident lists alone', () => {
+    const { queryClient, emit } = setup();
+    queryClient.setQueryData(incidentKeys.slaBreaches(), { pages: [], pageParams: [] });
+    queryClient.setQueryData(incidentKeys.list({}), { pages: [], pageParams: [] });
+    emit('DashboardChanged', {});
+    expect(queryClient.getQueryState(incidentKeys.slaBreaches())?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(incidentKeys.list({}))?.isInvalidated).toBe(false);
+  });
 });
 
 describe('AppStatusChanged', () => {

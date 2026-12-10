@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
 import { theme } from '@/app/theme';
 import { SignalRProvider } from '@/realtime';
 import { createConnection } from '@/realtime/createConnection';
 import { createFakeConnection } from '@/test/fakeConnection';
-import { appStatusItems, dashboardSummary } from '@/test/msw/fixtures';
+import { appStatusItems, dashboardSummary, incidentSummary } from '@/test/msw/fixtures';
 import { server } from '@/test/msw/server';
 import { mockAuth } from '@/test/renderWithProviders';
 import DashboardRoute from './DashboardRoute';
@@ -29,9 +30,11 @@ function renderRoute() {
   const view = render(
     <ThemeProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <SignalRProvider>
-          <DashboardRoute />
-        </SignalRProvider>
+        <MemoryRouter>
+          <SignalRProvider>
+            <DashboardRoute />
+          </SignalRProvider>
+        </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -135,11 +138,40 @@ describe('DashboardRoute', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '30 days' }));
     await vi.waitFor(() =>
-      expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(31),
+      expect(
+        within(screen.getByRole('table', { name: /reported/i })).getAllByRole('row'),
+      ).toHaveLength(31),
     );
 
     expect(within(openTile()).getByText('42')).toBeInTheDocument();
     expect(severity.textContent).toBe(severityText);
+  });
+
+  it('lists the SLA breaches and refetches them every 30 s while offline', async () => {
+    vi.useFakeTimers();
+    let breachRequests = 0;
+    server.use(
+      http.get('*/incidents', () => {
+        breachRequests += 1;
+        // The second request fails: the rows already on screen must stay.
+        if (breachRequests > 1) return new HttpResponse(null, { status: 500 });
+        return HttpResponse.json({ items: [incidentSummary(0)], nextCursor: null });
+      }),
+    );
+    const { fake, fire } = renderRoute();
+    await advance(100);
+    const breaches = screen.getByRole('region', { name: 'SLA breaches' });
+    expect(within(breaches).getByRole('link', { name: 'INC-3001' })).toBeInTheDocument();
+
+    fake.start.mockImplementation(() => Promise.reject(new Error('down')));
+    fake.state = HubConnectionState.Disconnected;
+    act(() => fire('close'));
+    await advance(30_000);
+    await advance(100);
+
+    expect(breachRequests).toBe(2);
+    expect(within(breaches).getByRole('link', { name: 'INC-3001' })).toBeInTheDocument();
+    expect(within(breaches).getByText(/Showing the last rows/)).toBeInTheDocument();
   });
 
   it('does not poll while live', async () => {

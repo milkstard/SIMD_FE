@@ -1,7 +1,6 @@
-import { Link, Stack, Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import { memo } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { incidentPath, isIncidentNumber } from '@/shared/incidentPath';
+import { IncidentNumberLink } from '@/shared/IncidentNumberLink';
 import { SeverityChip } from '@/shared/SeverityChip';
 import { StatusBadge } from '@/shared/StatusBadge';
 import { TimeAgo } from '@/shared/TimeAgo';
@@ -12,25 +11,7 @@ import type { IncidentRow } from './useIncidents';
 // A live patch changes `rows`, and the grid then re-invokes every visible cell. The cells below take only
 // primitive props and are memoized, so a row whose data did not change does not re-render.
 
-export const NumberCell = memo(function NumberCell({
-  number,
-  tabIndex,
-}: {
-  number?: string | null;
-  tabIndex: 0 | -1;
-}) {
-  const label = (
-    <Typography variant="monoId" component="span">
-      {number}
-    </Typography>
-  );
-  if (!isIncidentNumber(number)) return label;
-  return (
-    <Link component={RouterLink} to={incidentPath(number)} underline="hover" tabIndex={tabIndex}>
-      {label}
-    </Link>
-  );
-});
+export const NumberCell = memo(IncidentNumberLink);
 
 export const SeverityCell = memo(function SeverityCell({
   severity,

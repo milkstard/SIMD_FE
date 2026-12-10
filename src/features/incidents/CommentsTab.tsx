@@ -4,7 +4,7 @@ import { visibleComments } from '@/shared/commentVisibility';
 import { useIsResponder } from '@/shared/hooks/useIsResponder';
 import { CommentBox } from './CommentBox';
 import { CommentItem } from './CommentItem';
-import { PagedFooter } from './PagedFooter';
+import { PagedFooter } from '@/shared/PagedFooter';
 import { QueryErrorAlert } from '@/shared/QueryErrorAlert';
 import { useComments } from './useComments';
 

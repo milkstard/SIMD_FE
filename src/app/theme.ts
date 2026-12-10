@@ -34,12 +34,14 @@ declare module '@mui/material/styles' {
     titlePage: CSSProperties;
     heading: CSSProperties;
     monoId: CSSProperties;
+    monoTime: CSSProperties;
   }
   interface TypographyVariantsOptions {
     displayKpi?: CSSProperties;
     titlePage?: CSSProperties;
     heading?: CSSProperties;
     monoId?: CSSProperties;
+    monoTime?: CSSProperties;
   }
 }
 
@@ -49,6 +51,7 @@ declare module '@mui/material/Typography' {
     titlePage: true;
     heading: true;
     monoId: true;
+    monoTime: true;
   }
 }
 
@@ -168,11 +171,24 @@ export const theme = createTheme({
     },
     caption: { fontFamily: fontSans, fontSize: 12, lineHeight: '16px', fontWeight: 400 },
     monoId: { fontFamily: fontMono, fontSize: 13, lineHeight: '20px', fontWeight: 500 },
+    monoTime: {
+      fontFamily: fontMono,
+      fontSize: 12,
+      lineHeight: '16px',
+      fontWeight: 400,
+      fontVariantNumeric: 'tabular-nums',
+    },
   },
   components: {
     MuiTypography: {
       defaultProps: {
-        variantMapping: { displayKpi: 'p', titlePage: 'h1', heading: 'h2', monoId: 'span' },
+        variantMapping: {
+          displayKpi: 'p',
+          titlePage: 'h1',
+          heading: 'h2',
+          monoId: 'span',
+          monoTime: 'span',
+        },
       },
     },
     MuiButton: {
@@ -180,6 +196,12 @@ export const theme = createTheme({
       styleOverrides: {
         root: { minHeight: 36, borderRadius: 6 },
         sizeLarge: { minHeight: 44, fontSize: 15 },
+      },
+    },
+    // `line` between rows: MUI otherwise derives a much paler border from the divider.
+    MuiTableCell: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({ borderBottomColor: (t.vars?.palette ?? t.palette).divider }),
       },
     },
     // Segmented control: pressed segment on brand tint, control border, 44px touch target on phone.

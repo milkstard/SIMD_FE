@@ -134,6 +134,7 @@ export function incidentSummary(index: number): components['schemas']['IncidentS
         ? undefined
         : { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email },
     createdAt: new Date(Date.UTC(2026, 9, 18, 12, 0, 0) - index * 60_000).toISOString(),
+    resolveDueAt: new Date(Date.UTC(2026, 9, 18, 16, 0, 0) - index * 60_000).toISOString(),
     updatedAt: new Date(Date.UTC(2026, 9, 18, 12, 0, 0) - index * 60_000).toISOString(),
   };
 }

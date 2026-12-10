@@ -99,6 +99,8 @@ function createHandlers(queryClient: QueryClient): Record<HubEvent, Handler> {
     DashboardChanged: () => {
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.summaries() });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.appStatus() });
+      // Newly breached and resolved incidents enter or leave the breach list.
+      void queryClient.invalidateQueries({ queryKey: incidentKeys.slaBreaches() });
     },
     NotificationReceived: pending,
   };

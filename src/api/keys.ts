@@ -7,6 +7,8 @@ export const incidentKeys = {
   all: ['incidents'] as const,
   lists: () => [...incidentKeys.all, 'list'] as const,
   list: (filters: Record<string, unknown>) => [...incidentKeys.lists(), filters] as const,
+  // Under lists(): `IncidentUpdated` patches its rows and `IncidentCreated` refetches it.
+  slaBreaches: () => [...incidentKeys.lists(), 'sla-breaches'] as const,
   details: () => [...incidentKeys.all, 'detail'] as const,
   detail: (number: string) => [...incidentKeys.details(), number] as const,
   comments: (incidentId: string) => [...incidentKeys.all, 'comments', incidentId] as const,

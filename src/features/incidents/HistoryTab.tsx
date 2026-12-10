@@ -2,7 +2,7 @@ import { Box, Skeleton, Stack, Typography } from '@mui/material';
 import { EmptyState } from '@/shared/EmptyState';
 import { TimeAgo } from '@/shared/TimeAgo';
 import type { components } from '@/api/generated/schema';
-import { PagedFooter } from './PagedFooter';
+import { PagedFooter } from '@/shared/PagedFooter';
 import { QueryErrorAlert } from '@/shared/QueryErrorAlert';
 import { useHistory } from './useHistory';
 
