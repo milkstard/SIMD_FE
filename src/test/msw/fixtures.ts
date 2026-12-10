@@ -243,3 +243,18 @@ export const appStatusItems: components['schemas']['AppStatusItemDto'][] = [
     since: null,
   },
 ];
+
+/** Headline numbers differ from the 7-day summary, so a 30d value leaking into the KPIs would show. */
+export const dashboardSummary30d: components['schemas']['DashboardSummaryDto'] = {
+  ...dashboardSummary,
+  range: '30d',
+  openTotal: 99,
+  unassigned: 88,
+  slaBreached: 77,
+  openBySeverity: { Critical: 9, High: 19, Medium: 29, Low: 39 },
+  trend: Array.from({ length: 30 }, (_, day) => ({
+    date: new Date(Date.UTC(2026, 8, 20 + day)).toISOString().slice(0, 10),
+    reported: (day % 5) + 1,
+    resolved: day % 4,
+  })),
+};

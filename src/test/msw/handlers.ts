@@ -9,6 +9,7 @@ import {
   createdIncident,
   currentUser,
   dashboardSummary,
+  dashboardSummary30d,
   infectedAttachment,
   pendingAttachment,
 } from './fixtures';
@@ -31,6 +32,7 @@ export const handlers: RequestHandler[] = [
         { title: 'Validation failed', status: 422, errors: { range: ['Unknown range.'] } },
         { status: 422 },
       );
+    if (range === '30d') return HttpResponse.json(dashboardSummary30d);
     return HttpResponse.json({ ...dashboardSummary, range });
   }),
   http.get(api('/dashboard/app-status'), () => HttpResponse.json(appStatusItems)),

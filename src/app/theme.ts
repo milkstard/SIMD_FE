@@ -182,6 +182,25 @@ export const theme = createTheme({
         sizeLarge: { minHeight: 44, fontSize: 15 },
       },
     },
+    // Segmented control: pressed segment on brand tint, control border, 44px touch target on phone.
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme: t }) => {
+          const colours = t.vars?.palette ?? t.palette;
+          return {
+            minHeight: 36,
+            [t.breakpoints.down('sm')]: { minHeight: 44 },
+            borderRadius: 6,
+            borderColor: colours.lineStrong,
+            textTransform: 'none',
+            '&.Mui-selected, &.Mui-selected:hover': {
+              backgroundColor: colours.brandTint,
+              color: colours.text.primary,
+            },
+          };
+        },
+      },
+    },
     MuiCssBaseline: {
       styleOverrides: (t) => ({
         ':focus-visible': {

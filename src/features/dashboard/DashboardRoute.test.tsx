@@ -2,6 +2,7 @@ import { HubConnectionState } from '@microsoft/signalr';
 import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { theme } from '@/app/theme';
 import { SignalRProvider } from '@/realtime';
@@ -40,6 +41,9 @@ function renderRoute() {
 const openTile = () => screen.getByRole('group', { name: 'Open' });
 /** Lets pending requests and timers settle under fake timers. */
 const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+// The first lazy Recharts import is slow in jsdom, more so under full-suite load.
+vi.setConfig({ testTimeout: 20_000 });
 
 describe('DashboardRoute', () => {
   beforeEach(() => {
@@ -120,6 +124,22 @@ describe('DashboardRoute', () => {
     act(() => emit('DashboardChanged', {}));
 
     expect(await screen.findByText('13 open')).toBeInTheDocument();
+  });
+
+  it('leaves the KPIs and severity chart on 7 days when the trend switches to 30', async () => {
+    server.resetHandlers();
+    renderRoute();
+    await within(openTile()).findByText('42');
+    const severity = await screen.findByRole('list', { name: 'Open incidents by severity' });
+    const severityText = severity.textContent;
+
+    await userEvent.click(screen.getByRole('button', { name: '30 days' }));
+    await vi.waitFor(() =>
+      expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(31),
+    );
+
+    expect(within(openTile()).getByText('42')).toBeInTheDocument();
+    expect(severity.textContent).toBe(severityText);
   });
 
   it('does not poll while live', async () => {

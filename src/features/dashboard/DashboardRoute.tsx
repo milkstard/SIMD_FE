@@ -1,7 +1,9 @@
-import { Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { useDashboardSubscription } from '@/realtime';
 import { AppStatusBoard } from './AppStatusBoard';
 import { KpiStrip } from './KpiStrip';
+import { SeverityChart } from './SeverityChart';
+import { TrendChart } from './TrendChart';
 
 export default function DashboardRoute() {
   useDashboardSubscription();
@@ -14,6 +16,16 @@ export default function DashboardRoute() {
       {/* Fixed order, impact first: KPIs, app status board, severity chart and breach list, trend. */}
       <KpiStrip />
       <AppStatusBoard />
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
+          gap: 6,
+        }}
+      >
+        <SeverityChart />
+      </Box>
+      <TrendChart />
     </Stack>
   );
 }

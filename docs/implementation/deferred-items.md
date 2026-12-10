@@ -54,3 +54,4 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-44 | MTTA / MTTR trend chart | 08_01 out of scope | FE-12 |
 | D-45 | `since` duration on status tiles and click-through to the filtered incident list | 08_02 out of scope | FE-11 |
 | D-46 | 30-day uptime bars on status tiles (the API has no history) | 08_02 out of scope | Needs a backend change, then a later spec |
+| D-47 | Open incidents by application and severity (`openByApplication`; not asked for by FE-08) | 08_03 out of scope | Later spec (none written) |
