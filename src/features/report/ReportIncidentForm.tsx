@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { AttachmentDropzone } from '@/shared/attachments/AttachmentDropzone';
+import { ATTACHMENTS_MAX, WAIT_FOR_UPLOADS } from '@/shared/attachments/attachmentRules';
 import { incidentPath, isIncidentNumber } from '@/shared/incidentPath';
 import { useToast } from '@/shared/toast/useToast';
 import { ApplicationFields } from './ApplicationFields';
-import { AttachmentDropzone } from './AttachmentDropzone';
 import { DescriptionFields } from './DescriptionFields';
 import { DiscardDraftButton, DraftRestoredNotice } from './DraftControls';
 import { DuplicateHints } from './DuplicateHints';
@@ -24,8 +25,6 @@ import { handleSubmitError } from './reportSubmitError';
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey';
 import { useReportDraft } from './useReportDraft';
 import { useReportIncident } from './useReportIncident';
-
-const WAIT_FOR_UPLOADS = 'Wait for the uploads to finish.';
 
 /** Discarding the draft remounts the form so every field, the attachment list and the errors start empty. */
 export function ReportIncidentForm({ applications }: { applications: Application[] }) {
@@ -169,7 +168,18 @@ function ReportFormBody({ applications, focusOnMount, onDiscarded }: ReportFormB
           <DuplicateHints control={control} />
         </Stack>
         <DescriptionFields control={control} />
-        <AttachmentDropzone control={control} onPendingChange={handleUploadingChange} />
+        <Controller
+          control={control}
+          name="attachmentIds"
+          render={({ field, fieldState }) => (
+            <AttachmentDropzone
+              onIdsChange={field.onChange}
+              onPendingChange={handleUploadingChange}
+              error={fieldState.error?.message}
+              limitMessage={`At most ${ATTACHMENTS_MAX} files per report.`}
+            />
+          )}
+        />
         <Stack direction="row" spacing={3}>
           <Button type="submit" variant="contained" size="large" disabled={mutation.isPending}>
             {mutation.isPending ? 'Reporting…' : 'Report incident'}

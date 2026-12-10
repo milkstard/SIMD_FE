@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { components } from '@/api/generated/schema';
+import { ATTACHMENTS_MAX } from '@/shared/attachments/attachmentRules';
 import { ENVIRONMENTS, SEVERITIES } from '@/types/severity';
 
 // Limits mirror API-CONTRACT §4 (ReportIncidentRequest).
@@ -7,7 +8,6 @@ export const TITLE_MIN = 5;
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 20_000;
 export const STEPS_MAX = 5_000;
-export const ATTACHMENTS_MAX = 10;
 
 export const reportIncidentSchema = z.object({
   applicationId: z.string().min(1, 'Choose an application.'),

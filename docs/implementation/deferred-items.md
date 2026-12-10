@@ -16,6 +16,7 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 |---|---|---|---|---|
 | D-16 | Real-time handler body for `NotificationReceived` (`CommentAdded` delivered in 07_03) | 04_02 | Backend swagger lacks `NotificationDto` and the `/me/notifications` endpoints, so there is no generated payload type or cache shape | Backend adds them to `contracts/swagger.json`, run `npm run gen:api`, then fill the no-op body in `src/realtime/handlers.ts` (prepend to `notificationKeys` lists) per the 04_02 spec |
 | D-37 | Reassign picker for other users (assign to a team member) | 07_02 out of scope | No users / team-members endpoint in the API contract | Backend adds a team-members endpoint (e.g. `GET /teams/{id}/members`) to the contract and swagger, run `npm run gen:api`, then add a picker to `AssigneeSection` that sends `assigneeId` through `useAssignIncident` |
+| D-40 | Attachment downloads work against the real API (the FE anchor to `GET /attachments/{id}/download` is built) | 07_04 | The route accepts only `Authorization: Bearer` (the backend reads `?access_token=` on `/hubs` only, no cookie auth), so a browser navigation gets `401` | Backend lets `/attachments/{id}/download` accept a credential a plain navigation can carry, or adds an additive endpoint that returns the SAS URL as JSON (then change `AttachmentListItem` to use it); verify a Clean file downloads |
 
 ## Scheduled for a future phase
 
@@ -32,8 +33,6 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-18 | Playwright E2E for the full report → close lifecycle (also: a second context's `IncidentUpdated` reaches the incident grid, from 06_03) | 05_01 out of scope | Cross-cutting E2E spec |
 | D-19 | Upgrade `react-router-dom` to v7 (npm audit: moderate advisories GHSA-wrjc-x8rr-h8h6, GHSA-337j-9hxr-rhxg; not reachable in this client-only SPA, in-app paths use a fixed prefix) | 05_01 security review | Dedicated upgrade task |
 | D-20 | Polling or live refresh of attachment scan status after upload | 05_02 out of scope | Later spec |
-| D-21 | Downloading attachments | 05_02 out of scope | FE-07 (incident detail) |
-| D-22 | Attachments on comments | 05_02 out of scope | Comments spec |
 | D-23 | Auto-selecting or merging into a suggested duplicate | 05_03 out of scope | Later spec |
 | D-24 | Highlighting matched text in duplicate hints | 05_03 out of scope | Later spec |
 | D-26 | Syncing report drafts across devices or tabs | 05_04 out of scope | Later spec |
@@ -49,3 +48,5 @@ Ledger of work that the specs in `docs/specs/` push to a later phase.
 | D-36 | CSV export of the incident list | 06_03 out of scope | FE-14 |
 | D-38 | Editing and deleting comments | 07_03 out of scope | Later spec |
 | D-39 | @mention autocomplete in the comment box | 07_03 out of scope | Later spec (needs a team-members endpoint, see D-37) |
+| D-41 | Adding attachments to an existing incident after the report | 07_04 out of scope | Needs a contract change, then a later spec |
+| D-42 | Image preview or inline viewing of attachments | 07_04 out of scope | Later spec |

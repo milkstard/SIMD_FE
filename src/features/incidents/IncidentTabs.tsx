@@ -1,6 +1,6 @@
 import { Box, Tab, Tabs } from '@mui/material';
 import { useState } from 'react';
-import { EmptyState } from '@/shared/EmptyState';
+import { AttachmentsTab } from './AttachmentsTab';
 import { CommentsTab } from './CommentsTab';
 import { HistoryTab } from './HistoryTab';
 import type { IncidentDetail } from './useIncident';
@@ -13,7 +13,7 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
-/** Tab container; 07_03 / 07_04 replace the placeholder panels (they receive `incident` for its id and rowVersion). */
+/** Tab container; only the selected panel is mounted. */
 export function IncidentTabs({ incident }: { incident: IncidentDetail }) {
   const [active, setActive] = useState<TabId>('comments');
   const prefix = `incident-${incident.id ?? 'detail'}`;
@@ -46,9 +46,7 @@ export function IncidentTabs({ incident }: { incident: IncidentDetail }) {
         >
           {active === tab.id && tab.id === 'comments' && <CommentsTab incidentId={incident.id} />}
           {active === tab.id && tab.id === 'history' && <HistoryTab incidentId={incident.id} />}
-          {active === tab.id && tab.id === 'attachments' && (
-            <EmptyState title={tab.label} description="Attachments arrive with FE-07.04." />
-          )}
+          {active === tab.id && tab.id === 'attachments' && <AttachmentsTab incident={incident} />}
         </Box>
       ))}
     </Box>

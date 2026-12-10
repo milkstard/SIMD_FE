@@ -17,3 +17,5 @@ Items that were listed in `docs/implementation/deferred-items.md` and have since
 | D-08 | Saved-draft sentence in the Session expired note | 02_02 decision | 05_04 | 2026-10-19 |
 | D-25 | Closing incidents as duplicates (Close dialog with duplicate-target search) | 05_03 out of scope | 07_02 | 2026-10-21 |
 | D-16 (CommentAdded part) | Real-time handler body for `CommentAdded` | 04_02 | 07_03 | 2026-10-21 |
+| D-21 | Downloading attachments (anchor to the download route; real-API authentication tracked as D-40) | 05_02 out of scope | 07_04 | 2026-12-10 |
+| D-22 | Attachments on comments | 05_02 out of scope | 07_04 | 2026-12-10 |

@@ -1,10 +1,16 @@
 import { Box, Button, FormHelperText, Stack, Typography } from '@mui/material';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { useController } from 'react-hook-form';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react';
 import { AttachmentRow } from './AttachmentRow';
-import { ACCEPT, partitionFiles, type RejectedFile } from './attachmentRules';
-import type { ReportControl } from './reportFormTypes';
-import { ATTACHMENTS_MAX } from './reportIncident.schema';
+import { ACCEPT, ATTACHMENTS_MAX, partitionFiles, type RejectedFile } from './attachmentRules';
 
 interface Entry {
   key: string;
@@ -12,38 +18,48 @@ interface Entry {
 }
 
 interface AttachmentDropzoneProps {
-  control: ReportControl;
+  /** The ids of the usable uploads (uploaded and not infected), in the order they finished. */
+  onIdsChange: (ids: string[]) => void;
   /** True while at least one file is still uploading. */
   onPendingChange: (pending: boolean) => void;
+  /** Error for the whole list, e.g. a 422 on `attachmentIds`. */
+  error?: string;
+  /** Shown for each file over the count limit. */
+  limitMessage: string;
 }
 
-/** Uploads files as they are added and keeps the form's `attachmentIds` in sync with the usable ones. */
-export function AttachmentDropzone({ control, onPendingChange }: AttachmentDropzoneProps) {
-  const { field, fieldState } = useController({ control, name: 'attachmentIds' });
-  const { onChange } = field;
+/**
+ * Uploads files as they are added and reports the usable ids. It starts empty; remount it (`key`) to clear it.
+ */
+export function AttachmentDropzone({
+  onIdsChange,
+  onPendingChange,
+  error,
+  limitMessage,
+}: AttachmentDropzoneProps) {
+  const headingId = useId();
+  // Held in a ref so rows get stable callbacks: an inline `onIdsChange` must not re-run their effects.
+  const onChange = useRef(onIdsChange);
+  useLayoutEffect(() => {
+    onChange.current = onIdsChange;
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [rejected, setRejected] = useState<RejectedFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(new Set());
 
-  // Rows add ids in the same commit, so the latest list is tracked synchronously instead of via `field.value`.
-  const ids = useRef<string[]>(field.value ?? []);
-  const addId = useCallback(
-    (id: string) => {
-      if (ids.current.includes(id)) return;
-      ids.current = [...ids.current, id];
-      onChange(ids.current);
-    },
-    [onChange],
-  );
-  const removeId = useCallback(
-    (id: string) => {
-      ids.current = ids.current.filter((existing) => existing !== id);
-      onChange(ids.current);
-    },
-    [onChange],
-  );
+  // Rows add ids in the same commit, so the latest list is tracked synchronously instead of in state.
+  const ids = useRef<string[]>([]);
+  const addId = useCallback((id: string) => {
+    if (ids.current.includes(id)) return;
+    ids.current = [...ids.current, id];
+    onChange.current(ids.current);
+  }, []);
+  const removeId = useCallback((id: string) => {
+    ids.current = ids.current.filter((existing) => existing !== id);
+    onChange.current(ids.current);
+  }, []);
 
   const setPending = useCallback((key: string, pending: boolean) => {
     setPendingKeys((current) => {
@@ -63,7 +79,11 @@ export function AttachmentDropzone({ control, onPendingChange }: AttachmentDropz
   }, []);
 
   function addFiles(files: File[]) {
-    const { accepted, rejected: refused } = partitionFiles(files, ATTACHMENTS_MAX - entries.length);
+    const { accepted, rejected: refused } = partitionFiles(
+      files,
+      ATTACHMENTS_MAX - entries.length,
+      limitMessage,
+    );
     setRejected(refused);
     if (accepted.length > 0) {
       setEntries((current) => [...current, ...accepted.map((file) => ({ key: crypto.randomUUID(), file }))]);
@@ -82,8 +102,8 @@ export function AttachmentDropzone({ control, onPendingChange }: AttachmentDropz
   }
 
   return (
-    <Box component="section" aria-labelledby="attachments-heading">
-      <Typography id="attachments-heading" variant="body1" sx={{ fontWeight: 600 }} gutterBottom>
+    <Box component="section" aria-labelledby={headingId}>
+      <Typography id={headingId} variant="body1" sx={{ fontWeight: 600 }} gutterBottom>
         Attachments
       </Typography>
       <Stack
@@ -134,7 +154,7 @@ export function AttachmentDropzone({ control, onPendingChange }: AttachmentDropz
           </Stack>
         </Box>
       )}
-      {fieldState.error && <FormHelperText error>{fieldState.error.message}</FormHelperText>}
+      {error && <FormHelperText error>{error}</FormHelperText>}
       {entries.length > 0 && (
         <Stack component="ul" aria-label="Selected files" sx={{ m: 0, mt: 2, p: 0 }}>
           {entries.map(({ key, file }) => (

@@ -60,7 +60,7 @@ describe('partitionFiles', () => {
   it('rejects files beyond the free slots', () => {
     const files = Array.from({ length: 11 }, (_, i) => makeFile(`f${i}.png`, 'image/png'));
 
-    const { accepted, rejected } = partitionFiles(files, 10);
+    const { accepted, rejected } = partitionFiles(files, 10, 'At most 10 files per report.');
 
     expect(accepted).toHaveLength(10);
     expect(rejected).toEqual([{ name: 'f10.png', reason: 'At most 10 files per report.' }]);
@@ -70,6 +70,7 @@ describe('partitionFiles', () => {
     const { accepted, rejected } = partitionFiles(
       [makeFile('a.png', 'image/png'), makeFile('b.svg', 'image/svg+xml')],
       10,
+      'At most 10 files per report.',
     );
 
     expect(accepted.map((f) => f.name)).toEqual(['a.png']);

@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, FormControlLabel, Stack, Switch, TextField } from '@mui/material';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ApiError } from '@/api/client';
+import { AttachmentDropzone } from '@/shared/attachments/AttachmentDropzone';
+import { ATTACHMENTS_MAX, WAIT_FOR_UPLOADS } from '@/shared/attachments/attachmentRules';
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey';
 import { useIsResponder } from '@/shared/hooks/useIsResponder';
 import { applyProblemErrors } from '@/shared/problemMapping';
@@ -14,23 +16,8 @@ import {
   commentSchema,
   type CommentInput,
 } from './comment.schema';
+import { commentToast } from './commentToast';
 import { useAddComment } from './useAddComment';
-
-/** Fixed copy per status; server text is never shown. */
-function toastFor(
-  error: unknown,
-  wasInternal: boolean,
-): { message: string; resetInternal: boolean } {
-  const status = error instanceof ApiError ? error.status : null;
-  if (status === 403 && wasInternal)
-    return { message: 'You cannot post internal comments.', resetInternal: true };
-  if (status === 403)
-    return { message: 'You cannot comment on this incident.', resetInternal: false };
-  if (status === 413) return { message: 'The comment is too large to send.', resetInternal: false };
-  if (status === 429)
-    return { message: 'Too many requests. Wait a moment and try again.', resetInternal: false };
-  return { message: 'The comment could not be posted. Try again.', resetInternal: false };
-}
 
 /** Comment form for the Comments tab. The internal switch exists only for responder roles (UI only; the API enforces it). */
 export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
@@ -41,6 +28,15 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
   // Synchronous guard: `mutation.isPending` is stale until the next render, so a fast double-click could send twice.
   const inFlight = useRef(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  // The dropzone owns its file list, so a posted comment clears it by remounting it.
+  const [dropzoneKey, setDropzoneKey] = useState(0);
+  // The "wait" message is only true while uploads run, so drop it as soon as they finish.
+  const handleUploadingChange = useCallback((pending: boolean) => {
+    setUploading(pending);
+    if (!pending)
+      setFormErrors((errors) => errors.filter((message) => message !== WAIT_FOR_UPLOADS));
+  }, []);
   const { control, register, handleSubmit, setError, setValue, reset, formState } =
     useForm<CommentInput>({
       resolver: zodResolver(commentSchema),
@@ -50,23 +46,32 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
 
   async function submit(values: CommentInput) {
     if (inFlight.current || !incidentId) return;
+    if (uploading) {
+      setFormErrors([WAIT_FOR_UPLOADS]);
+      return;
+    }
     inFlight.current = true;
     setFormErrors([]);
     // A non-responder never sends `true`, whatever the form holds.
     const isInternal = isResponder && values.isInternal;
     try {
       await mutation.mutateAsync({
-        body: { body: values.body, isInternal },
+        body: {
+          body: values.body,
+          isInternal,
+          ...(values.attachmentIds.length > 0 && { attachmentIds: values.attachmentIds }),
+        },
         idempotencyKey: idempotencyKey.current(),
       });
       idempotencyKey.reset();
       // Only the text is cleared: a responder writing several internal notes keeps the switch where they set it.
-      reset({ body: '', isInternal: values.isInternal });
+      reset({ ...COMMENT_DEFAULTS, isInternal: values.isInternal });
+      setDropzoneKey((key) => key + 1);
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         setFormErrors(applyProblemErrors(error.problem, setError, commentFields));
       } else {
-        const { message, resetInternal } = toastFor(error, isInternal);
+        const { message, resetInternal } = commentToast(error, isInternal);
         showToast({
           message,
           severity: 'error',
@@ -106,6 +111,22 @@ export function CommentBox({ incidentId }: { incidentId: string | undefined }) {
             formState.errors.body?.message ??
             `Up to ${COMMENT_BODY_MAX.toLocaleString('en')} characters`
           }
+        />
+        <Controller
+          control={control}
+          name="attachmentIds"
+          render={({ field, fieldState }) => (
+            <AttachmentDropzone
+              key={dropzoneKey}
+              onIdsChange={(ids) => {
+                idempotencyKey.reset();
+                field.onChange(ids);
+              }}
+              onPendingChange={handleUploadingChange}
+              error={fieldState.error?.message}
+              limitMessage={`At most ${ATTACHMENTS_MAX} files per comment.`}
+            />
+          )}
         />
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
           {isResponder ? (

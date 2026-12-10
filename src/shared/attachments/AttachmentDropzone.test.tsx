@@ -1,24 +1,25 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { useForm, useWatch } from 'react-hook-form';
+import { useState } from 'react';
 import { server } from '@/test/msw/server';
 import { pendingAttachment } from '@/test/msw/fixtures';
 import { mockAuth, renderAtReport } from '@/test/renderWithProviders';
 import { AttachmentDropzone } from './AttachmentDropzone';
-import type { ReportIncidentInput, ReportIncidentValues } from './reportIncident.schema';
 
 beforeEach(mockAuth);
 afterEach(() => vi.restoreAllMocks());
 
 function Host({ onPendingChange = () => {} }: { onPendingChange?: (pending: boolean) => void }) {
-  const { control } = useForm<ReportIncidentInput, unknown, ReportIncidentValues>({
-    defaultValues: { attachmentIds: [] },
-  });
+  const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   return (
     <>
-      <AttachmentDropzone control={control} onPendingChange={onPendingChange} />
-      <p data-testid="ids">{JSON.stringify(useWatch({ control, name: 'attachmentIds' }))}</p>
+      <AttachmentDropzone
+        onIdsChange={setAttachmentIds}
+        onPendingChange={onPendingChange}
+        limitMessage="At most 10 files per report."
+      />
+      <p data-testid="ids">{JSON.stringify(attachmentIds)}</p>
     </>
   );
 }

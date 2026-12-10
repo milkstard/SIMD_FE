@@ -7,7 +7,14 @@ import { incidentKeys, meKeys } from '@/api/keys';
 import { registerHandlers } from '@/realtime/handlers';
 import { ToastHost } from '@/shared/toast/ToastHost';
 import { createFakeConnection } from '@/test/fakeConnection';
-import { currentUser, incidentDetail, internalComment, publicComment } from '@/test/msw/fixtures';
+import {
+  cleanAttachment,
+  currentUser,
+  incidentDetail,
+  internalComment,
+  pendingAttachment,
+  publicComment,
+} from '@/test/msw/fixtures';
 import { server } from '@/test/msw/server';
 import { renderAtIncidentDetail } from '@/test/renderAtIncidentDetail';
 import { mockAuth } from '@/test/renderWithProviders';
@@ -530,5 +537,209 @@ describe('adding a comment', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Post comment' }));
     await screen.findByText('Fresh comment', undefined, TIMEOUT);
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe('comment attachments', () => {
+  const fileInput = () => screen.getByLabelText('Attachment files');
+  const png = (name = 'shot.png') => new File(['x'], name, { type: 'image/png' });
+  const anyFile = () => userEvent.setup({ applyAccept: false });
+
+  function countUploads() {
+    const counter = { count: 0 };
+    server.use(
+      http.post('*/attachments', () => {
+        counter.count++;
+        return HttpResponse.json(pendingAttachment, { status: 201 });
+      }),
+    );
+    return counter;
+  }
+
+  function recordPosts() {
+    const posts: { key: string | null; body: { attachmentIds?: string[] } }[] = [];
+    server.use(
+      http.post('*/incidents/:id/comments', async ({ request }) => {
+        const body = (await request.json()) as { attachmentIds?: string[] };
+        posts.push({ key: request.headers.get('Idempotency-Key'), body });
+        return HttpResponse.json(
+          newComment({ id: commentId(posts.length), attachments: [pendingAttachment] }),
+          { status: 201 },
+        );
+      }),
+    );
+    return posts;
+  }
+
+  async function write(text: string) {
+    const box = await screen.findByRole('textbox', { name: 'Add a comment' }, TIMEOUT);
+    await userEvent.click(box);
+    await userEvent.paste(text);
+  }
+  const send = () => userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+
+  it('uploads a file, sends its id, shows it on the comment and clears the dropzone', async () => {
+    const posts = recordPosts();
+    renderTab();
+    await write('With a file');
+    await anyFile().upload(fileInput(), png('screenshot.png'));
+    await screen.findByRole('list', { name: 'Selected files' }, TIMEOUT);
+    await screen.findByText('Pending', undefined, TIMEOUT);
+
+    await send();
+
+    const attached = await screen.findByRole('list', { name: 'Comment attachments' }, TIMEOUT);
+    expect(within(attached).getByText('screenshot.png')).toBeInTheDocument();
+    expect(posts[0].body.attachmentIds).toEqual([pendingAttachment.id]);
+    await waitFor(
+      () =>
+        expect(screen.queryByRole('list', { name: 'Selected files' })).not.toBeInTheDocument(),
+      TIMEOUT,
+    );
+
+    // The next comment starts without the previous files.
+    await write('No file');
+    await send();
+    await waitFor(() => expect(posts).toHaveLength(2), TIMEOUT);
+    expect(posts[1].body).not.toHaveProperty('attachmentIds');
+  });
+
+  it('rejects oversized and disallowed files before any request', async () => {
+    const uploads = countUploads();
+    renderTab();
+    await screen.findByRole('textbox', { name: 'Add a comment' }, TIMEOUT);
+    const big = png('big.png');
+    Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 });
+
+    await anyFile().upload(fileInput(), [
+      big,
+      new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+    ]);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('big.png: The file is larger than 25 MB.');
+    expect(alert).toHaveTextContent('logo.svg: SVG files are not allowed.');
+    expect(uploads.count).toBe(0);
+  });
+
+  it('limits a comment to ten files', async () => {
+    const uploads = countUploads();
+    renderTab();
+    await screen.findByRole('textbox', { name: 'Add a comment' }, TIMEOUT);
+
+    await anyFile().upload(
+      fileInput(),
+      Array.from({ length: 11 }, (_, i) => png(`f${i}.png`)),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'f10.png: At most 10 files per comment.',
+    );
+    await waitFor(() => expect(uploads.count).toBe(10), TIMEOUT);
+  });
+
+  it('waits for uploads before posting', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post('*/attachments', async () => {
+        await gate;
+        return HttpResponse.json(pendingAttachment, { status: 201 });
+      }),
+    );
+    const posts = recordPosts();
+    renderTab();
+    await write('Too early');
+    await anyFile().upload(fileInput(), png());
+
+    await send();
+
+    expect(await screen.findByText('Wait for the uploads to finish.')).toBeInTheDocument();
+    expect(posts).toHaveLength(0);
+
+    release();
+    await waitFor(
+      () => expect(screen.queryByText('Wait for the uploads to finish.')).not.toBeInTheDocument(),
+      TIMEOUT,
+    );
+    await send();
+    await waitFor(() => expect(posts).toHaveLength(1), TIMEOUT);
+  });
+
+  it('shows a 422 on attachmentIds at the dropzone, keeps the files and retries with a new key', async () => {
+    const keys: (string | null)[] = [];
+    const message = 'One or more attachments are unknown, already linked or not available.';
+    server.use(
+      http.post('*/incidents/:id/comments', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return HttpResponse.json(
+          { status: 422, errors: { attachmentIds: [message] } },
+          { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }),
+    );
+    renderTab();
+    await write('Linked twice');
+    await anyFile().upload(fileInput(), png());
+    await screen.findByText('Pending', undefined, TIMEOUT);
+
+    await send();
+
+    expect(await screen.findByText(message, undefined, TIMEOUT)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Add a comment' })).toHaveValue('Linked twice');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove shot.png' }));
+    await send();
+    await waitFor(() => expect(keys).toHaveLength(2), TIMEOUT);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('shows the files of a comment delivered by CommentAdded', async () => {
+    const { queryClient } = renderTab();
+    await screen.findByText('Rita Reporter', undefined, TIMEOUT);
+    const { connection, emit } = createFakeConnection();
+    registerHandlers(connection, queryClient);
+
+    act(() =>
+      emit('CommentAdded', {
+        incidentId: incidentDetail.id,
+        comment: newComment({ attachments: [cleanAttachment] }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: 'Download server.log' }, TIMEOUT),
+    ).toHaveAttribute('href', `/api/v1/attachments/${cleanAttachment.id}/download`);
+  });
+
+  describe('on an internal comment', () => {
+    const internalWithFile = { ...internalComment, attachments: [cleanAttachment] };
+    const serve = (items: CommentDto[]) =>
+      server.use(
+        http.get('*/incidents/:id/comments', () =>
+          HttpResponse.json({ items, nextCursor: null, totalCount: null }),
+        ),
+      );
+
+    it('shows the files to a responder', async () => {
+      serve([publicComment, internalWithFile]);
+      renderTab();
+
+      expect(
+        await screen.findByRole('link', { name: 'Download server.log' }, TIMEOUT),
+      ).toBeInTheDocument();
+    });
+
+    it('shows a Reporter neither the comment nor its files', async () => {
+      serveRoles(['Reporter']);
+      // Even if the API were to leak it, the hidden comment takes its files with it.
+      serve([publicComment, internalWithFile]);
+      const { meLoaded } = renderTab();
+      await meLoaded();
+      await screen.findByText('Rita Reporter', undefined, TIMEOUT);
+
+      expect(screen.queryByText('server.log')).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /download/i })).not.toBeInTheDocument();
+    });
   });
 });

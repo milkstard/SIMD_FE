@@ -30,6 +30,29 @@ export const pendingAttachment: components['schemas']['AttachmentDto'] = {
   contentType: 'image/png',
   sizeBytes: 2048,
   scanStatus: 'Pending',
+  uploadedBy: {
+    id: 'f00d0000-0000-4000-8000-000000000001',
+    displayName: 'Rita Reporter',
+    email: 'rita@example.com',
+  },
+  uploadedAt: '2026-10-18T09:40:00Z',
+};
+
+export const cleanAttachment: components['schemas']['AttachmentDto'] = {
+  ...pendingAttachment,
+  id: 'a91c0000-0000-4000-8000-000000000002',
+  fileName: 'server.log',
+  contentType: 'text/plain',
+  sizeBytes: 5 * 1024 * 1024,
+  scanStatus: 'Clean',
+};
+
+export const infectedAttachment: components['schemas']['AttachmentDto'] = {
+  ...pendingAttachment,
+  id: 'a91c0000-0000-4000-8000-000000000003',
+  fileName: 'payload.json',
+  contentType: 'application/json',
+  scanStatus: 'Infected',
 };
 
 const similarStatuses = ['New', 'Triaged', 'InProgress', 'OnHold', 'Reopened', 'New'] as const;

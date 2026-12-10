@@ -1,7 +1,7 @@
-import { ATTACHMENTS_MAX } from './reportIncident.schema';
-
 // Limits mirror API-CONTRACT §5 (Attachments). The server stays the authority.
+export const ATTACHMENTS_MAX = 10;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const WAIT_FOR_UPLOADS = 'Wait for the uploads to finish.';
 
 const ALLOWED_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -58,7 +58,7 @@ export interface RejectedFile {
 }
 
 /** Splits dropped/chosen files into those to upload and those rejected (with the reason to show). */
-export function partitionFiles(files: readonly File[], slotsLeft: number) {
+export function partitionFiles(files: readonly File[], slotsLeft: number, limitMessage: string) {
   const accepted: File[] = [];
   const rejected: RejectedFile[] = [];
   let slots = slotsLeft;
@@ -68,7 +68,7 @@ export function partitionFiles(files: readonly File[], slotsLeft: number) {
     if (!result.ok) {
       rejected.push({ name: file.name, reason: result.reason });
     } else if (slots <= 0) {
-      rejected.push({ name: file.name, reason: `At most ${ATTACHMENTS_MAX} files per report.` });
+      rejected.push({ name: file.name, reason: limitMessage });
     } else {
       slots--;
       accepted.push(result.file);

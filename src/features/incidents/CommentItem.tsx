@@ -5,6 +5,7 @@ import { TimeAgo } from '@/shared/TimeAgo';
 import { UserAvatar } from '@/shared/UserAvatar';
 import type { Comment } from '@/shared/commentVisibility';
 import { palette } from '@/shared/palette';
+import { AttachmentList } from './AttachmentList';
 
 /** Icon + word + colour, so "internal" never rests on colour alone. */
 function InternalBadge() {
@@ -59,6 +60,9 @@ export function CommentItem({ comment }: { comment: Comment }) {
         <Box sx={{ mt: 1 }}>
           <SafeHtml html={comment.body ?? ''} />
         </Box>
+        {!!comment.attachments?.length && (
+          <AttachmentList attachments={comment.attachments} label="Comment attachments" />
+        )}
       </Box>
     </Stack>
   );

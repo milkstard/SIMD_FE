@@ -74,7 +74,7 @@ describe('HistoryTab', () => {
 
   it('shows the full date when hovering the time', async () => {
     renderTab();
-    const times = await screen.findAllByText(/ago|now|\d{4}/, { selector: 'time' }, TIMEOUT);
+    const times = await screen.findAllByText(/ago|now|yesterday|last (month|year)/, { selector: 'time' }, TIMEOUT);
     await userEvent.hover(times[0]);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/2026/);
   });

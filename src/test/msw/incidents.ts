@@ -6,6 +6,7 @@ import {
   incidentComments,
   incidentDetail,
   listIncidents,
+  pendingAttachment,
 } from './fixtures';
 
 const api = (path: string) => `*${config.apiBaseUrl}${path}`;
@@ -69,9 +70,17 @@ export const incidentHandlers: RequestHandler[] = [
   ),
   http.post(api('/incidents/:id/comments'), async ({ request, params }) => {
     if (params.id !== incidentDetail.id) return problem(404, 'Incident not found');
-    const body = (await request.json()) as { body?: string; isInternal?: boolean };
+    const body = (await request.json()) as {
+      body?: string;
+      isInternal?: boolean;
+      attachmentIds?: string[];
+    };
     if (!body.body?.trim())
       return problem(422, 'Validation failed', { errors: { body: ['Body is required.'] } });
+    if ((body.attachmentIds?.length ?? 0) > 10)
+      return problem(422, 'Validation failed', {
+        errors: { attachmentIds: ['Attach at most 10 files.'] },
+      });
     return HttpResponse.json(
       {
         id: crypto.randomUUID(),
@@ -83,7 +92,7 @@ export const incidentHandlers: RequestHandler[] = [
         },
         body: `<p>${body.body}</p>`,
         isInternal: body.isInternal === true,
-        attachments: [],
+        attachments: (body.attachmentIds ?? []).map((id) => ({ ...pendingAttachment, id })),
         createdAt: '2026-10-18T11:00:00Z',
         editedAt: null,
       },
